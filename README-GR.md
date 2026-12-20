@@ -170,6 +170,11 @@ php -S 0.0.0.0:8000 -t public/
    - Όλοι οι εσωτερικοί σύνδεσμοι, στυλ, scripts, φόρμες και κλήσεις AJAX API δημιουργούνται μέσω της συνάρτησης `url('/relative-path')`.
 2. **Λειτουργία Ρίζας / Υποτομέα** (π.χ. `http://convota.domain.com/` ή `http://localhost:8000/`):
    - Λειτουργεί απρόσκοπτα στη ρίζα εγγράφων με κενή βασική διαδρομή (`""`).
+3. **Οποιαδήποτε αυθαίρετη υποδιαδρομή** (π.χ. `/mywebsites/theconvotasite/`):
+   - Η διαδρομή ανιχνεύεται αυτόματα από το `SCRIPT_NAME` (απευθείας σε Apache/Nginx) ή από το header `X-Forwarded-Prefix` (πίσω από reverse proxy).
+   - Για πλήρη βεβαιότητα (και σωστά URLs σε emails/CLI), ορίστε `APP_BASE_URL=/mywebsites/theconvotasite` ή στο `config/config.local.php`: `'app' => ['base_url' => 'https://example.org/mywebsites/theconvotasite']`.
+   - Στο `config/convota.conf` αντικαταστήστε το `/convota` με `/mywebsites/theconvotasite` (`location ^~ /mywebsites/theconvotasite/` και `proxy_set_header X-Forwarded-Prefix /mywebsites/theconvotasite;`).
+   - Ρυθμίστε δικαιώματα (`data/` `2770`, `*.sqlite` `0660`, `mail.log` `0600`, `config/config.local.php` `0640 root:www-data`) και προαιρετικά `MAIL_FROM_ADDRESS`.
 
 ### Ρύθμιση Frontend Nginx Reverse Proxy (`config/convota.conf`)
 

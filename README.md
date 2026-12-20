@@ -120,6 +120,20 @@ MAIL_DRIVER=log php tests/run_all_tests.php
 
 > **Δοκιμαστικοί λογαριασμοί & μυστικά:** Οι κωδικοί (`$CONVOTA_ADMIN_PASSWORD`, `$CONVOTA_MEMBER_PASSWORD`) και το `$CONVOTA_APP_KEY` **δεν** αποθηκεύονται στο Git — φυλάσσονται σε `.secrets.env` εκτός web root (και τοπικά στο git-ignored `config/config.local.php`). Εγκεκριμένα test emails: `adminconvota@email.vlsi.gr` (admin) και `convota@email.vlsi.gr` (πρόεδρος/μέλη).
 
+### Ανάπτυξη σε οποιαδήποτε υποδιαδρομή (π.χ. `/mywebsites/theconvotasite`)
+Το Convota είναι φορητό σε **οποιαδήποτε** διαδρομή (`/` ή `/convota/` ή `/mywebsites/theconvotasite/`):
+1. **Απευθείας σε Apache / Nginx:** η διαδρομή ανιχνεύεται αυτόματα από το `SCRIPT_NAME`. Για πλήρη βεβαιότητα (και σωστά links σε emails/CLI), ορίστε προαιρετικά στο `config/config.local.php`:
+   ```php
+   'app' => [
+       'base_url' => 'https://example.org/mywebsites/theconvotasite',
+       'debug' => false,
+       'app_key' => '<τυχαίο-hex-32-bytes>',
+   ],
+   ```
+   (ή τη μεταβλητή περιβάλλοντος `APP_BASE_URL=/mywebsites/theconvotasite`).
+2. **Πίσω από reverse proxy (Nginx):** αντιγράψτε το `config/convota.conf` και αλλάξτε το `/convota` σε `/mywebsites/theconvotasite` (`location ^~ /mywebsites/theconvotasite/` και `proxy_set_header X-Forwarded-Prefix /mywebsites/theconvotasite;`).
+3. **Δικαιώματα & αρχικοποίηση:** `data/` με `2770 www-data:www-data`, `data/*.sqlite` `0660`, `data/mail.log` `0600`, `config/config.local.php` `0640 root:www-data`, και τρέξτε `php scripts/init_db.php --confirm` για καθαρή βάση. Προαιρετικά ορίστε `MAIL_FROM_ADDRESS` (ή `'mail' => ['from_address' => '...']`).
+
 ### Δημιουργός & Άδεια Χρήσης
 **Ιδέα, Αρχιτεκτονική και υλοποίηση:** Μηνάς Δασυγένης, Αν. Καθηγητής, Τμήμα Ηλεκτρολόγων Μηχανικών και Μηχανικών Υπολογιστών, Πανεπιστήμιο Δυτικής Μακεδονίας  
 Εργαστήριο Ρομποτικής, Ενσωματωμένων και Ολοκληρωμένων Συστημάτων  
@@ -174,8 +188,11 @@ MAIL_DRIVER=log php tests/run_all_tests.php
 
 > **Test Credentials & Secrets:** Real passwords (`$CONVOTA_ADMIN_PASSWORD`, `$CONVOTA_MEMBER_PASSWORD`) and `$CONVOTA_APP_KEY` are never committed to Git; they live in `.secrets.env` outside the web root (and git-ignored `config/config.local.php`). Approved test mailboxes: `adminconvota@email.vlsi.gr` (admin) and `convota@email.vlsi.gr` (president/members).
 
-### Deployment (Subpath & Root Portability)
-Convota works seamlessly under either a subpath (`https://arch.ece.uowm.gr/convota/`) or a root domain (`http://localhost:8000/`). Use the included [`config/convota.conf`](config/convota.conf) snippet for frontend Nginx reverse proxies (propagating `X-Forwarded-Proto`, `X-Forwarded-Host`, and `X-Forwarded-Prefix: /convota`).
+### Deployment (Any Subpath or Root Domain)
+Convota works seamlessly under a root domain (`http://localhost:8000/`) or **any** arbitrary subpath (e.g. `/convota/` or `/mywebsites/theconvotasite/`):
+- **Direct Apache / Nginx:** `App::detectBasePath()` auto-detects the subpath from `SCRIPT_NAME`. For guaranteed links in emails/CLI, explicitly set `APP_BASE_URL=/mywebsites/theconvotasite` (or `'app' => ['base_url' => 'https://example.org/mywebsites/theconvotasite']` in `config/config.local.php`).
+- **Behind Nginx reverse proxy:** adapt [`config/convota.conf`](config/convota.conf) by replacing `/convota` with your target subpath (e.g. `location ^~ /mywebsites/theconvotasite/` and `proxy_set_header X-Forwarded-Prefix /mywebsites/theconvotasite;`).
+- **Permissions & mail:** set `data/` to `2770 www-data:www-data`, DB `0660`, `mail.log` `0600`, `config/config.local.php` `0640 root:www-data`, and optionally override `MAIL_FROM_ADDRESS` / `MAIL_FROM_NAME`.
 
 ### Public Documentation
 - Members Guide (Greek): [`documentation/ODIGOS_MELON_EL.md`](documentation/ODIGOS_MELON_EL.md) · [`documentation/ODIGOS_MELON_EL.pdf`](documentation/ODIGOS_MELON_EL.pdf)

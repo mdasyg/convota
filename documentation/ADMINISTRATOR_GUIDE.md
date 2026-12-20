@@ -256,3 +256,7 @@ In the `/convota/audit` log, outbound email operations display explicit status b
   sqlite3 data/convota.sqlite ".backup /backup/convota_$(date +%Y%m%d).sqlite"
   ```
 * **Nginx Configuration:** The modular reverse proxy configuration is located at `config/convota.conf` and can be placed in `/etc/nginx/locations/` or `/usr/local/etc/nginx/locations/`.
+* **Deploying to Another Server / Arbitrary Subpath (e.g. `/mywebsites/theconvotasite`):**
+  1. Direct Apache/Nginx auto-detects the subpath from `SCRIPT_NAME` (stripping `/public/index.php` or `/index.php`). For guaranteed URLs in outbound emails and CLI scripts, set `APP_BASE_URL=/mywebsites/theconvotasite` (or `'app' => ['base_url' => 'https://example.org/mywebsites/theconvotasite', 'debug' => false, 'app_key' => '<random>']` in `config/config.local.php`).
+  2. Behind a reverse proxy, replace `/convota` in `config/convota.conf` with `/mywebsites/theconvotasite` (`location ^~ /mywebsites/theconvotasite/` and `proxy_set_header X-Forwarded-Prefix /mywebsites/theconvotasite;`).
+  3. Set least-privilege permissions (`data/` `2770 www-data:www-data`, `*.sqlite` `0660`, `mail.log` `0600`, `config/config.local.php` `0640 root:www-data`), optionally override `MAIL_FROM_ADDRESS` / `MAIL_FROM_NAME`, and run `php scripts/init_db.php --confirm` for a clean database.

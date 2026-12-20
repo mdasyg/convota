@@ -85,7 +85,13 @@ class App
             return self::$cachedBasePath = '/convota';
         }
 
-        $script = $_SERVER['SCRIPT_NAME'] ?? '';
+        $script = str_replace('\\', '/', (string)($_SERVER['SCRIPT_NAME'] ?? ''));
+        if ($script !== '' && preg_match('#^(.*?)(?:/public)?/index\.php$#', $script, $m)) {
+            $scriptDir = rtrim($m[1], '/');
+            if ($scriptDir !== '' && $scriptDir !== '.') {
+                return self::$cachedBasePath = $scriptDir;
+            }
+        }
         if (str_starts_with($script, '/convota/') || $script === '/convota') {
             return self::$cachedBasePath = '/convota';
         }
