@@ -75,3 +75,9 @@ Structured history of sessions, decisions, fixes, and verification results for `
 - **A10.1 (Closed):** Added ballot-blind `VotingService::resendProxyParticipationAlert()` reading only `vote_participation`/`proxy_authorizations`/`proposals`/`organizations` (zero access to ballot tables, zero choice leak).
 - **Docs & UI:** Updated `proxies/index.php`, `ballot.php`, `vote_confirmation.php`, `README.md`, `README-GR.md`, `AGENTS.md`, `auditing/Security_Audit_Convota.md` (now **12/12 OWASP 2025 IDs FIXED**), and all 5 manuals in `documentation/` (rebuilt both Greek PDFs via `md2pdf` v2.1.0, verified via `pdftotext`).
 - **Verification:** `php -l` OK; `run_all_tests.php` **10/10 PASS (250/250, Phase 10: 33/33, `ZERO_POLLUTION_OK`)**; live `/proxies` checked via remote Playwright (0 overflow/JS/network errors, temp PHP sessions cleaned).
+
+## 2026-12-20 18:23 — convota: 2nd Recheck Fixes (proxy_type email parity & CLI resend) — Antigravity (Gemini Helium)
+- **Commit:** `8aba1dc` (`main`, pushed to `origin`).
+- Fixed `'external_email'` → `'email'` + added `resolveExternalProxyHolder()` & `pu.surname` in `src/Services/VotingService.php` for exact subject/holderLabel parity between initial and resent proxy alerts (internal & external, open & secret).
+- Added CLI-only `scripts/resend_proxy_alert.php` (ballot-blind resend after `email_failed`).
+- Extended `tests/test_phase10_audit_remediation.php` with open/secret parity & end-to-end CLI tests (**35/35 PASS**, suite **252/252 PASS**, `ZERO_POLLUTION_OK`); updated `AGENTS.md` & `auditing/Security_Audit_Convota.md`.
