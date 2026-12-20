@@ -438,6 +438,91 @@ try {
     $failDetails = json_decode((string)($failRow['details'] ?? '{}'), true);
     assertP10("[A10.1] Mailer failure logs email_failed without leaking body/secrets", $failSent === false && ($failDetails['status'] ?? '') === 'FAILED' && !str_contains((string)$failRow['details'], 'supersecret123'));
 
+    // True mid-transaction SQLite rollback after vote_participation write
+    $propTrig = $proposalModel->create([
+        'meeting_id' => $meetingId,
+        'title' => 'Mid-Transaction Rollback Proposal',
+        'voting_type' => 'yes_no_abstain',
+        'is_secret' => 1,
+        'timing_mode' => 'manual',
+    ], [], (int)$admin['id']);
+    $proposalModel->updateStatus($propTrig, 'open', (int)$admin['id']);
+    $optsTrig = $proposalModel->getOptions($propTrig);
+    $db->execute("CREATE TRIGGER test_abort_ballot BEFORE INSERT ON anonymous_ballots WHEN NEW.proposal_id = {$propTrig} BEGIN SELECT RAISE(ABORT, 'simulated ballot failure'); END");
+    $threwMidTx = false;
+    try {
+        $votingSvc->castVote($propTrig, (int)$eorn['id'], (int)$eornUser['id'], (int)$optsTrig[0]['id'], 'mid_tx_abort_1');
+    } catch (\Throwable $e) {
+        $threwMidTx = true;
+    } finally {
+        $db->execute("DROP TRIGGER IF EXISTS test_abort_ballot");
+    }
+    $trigVp = (int)$db->fetchColumn("SELECT COUNT(*) FROM vote_participation WHERE proposal_id = ?", [$propTrig]);
+    $trigAb = (int)$db->fetchColumn("SELECT COUNT(*) FROM anonymous_ballots WHERE proposal_id = ?", [$propTrig]);
+    $inTxAfter = $db->getPdo()->inTransaction();
+    assertP10("[A10.1] Mid-tx ballot failure rolls back participation & leaves no open tx", $threwMidTx && $trigVp === 0 && $trigAb === 0 && $inTxAfter === false);
+
+    // Post-commit mail failure inside castVote keeps vote intact & idempotent replay does not resend
+    $sendAttempts = 0;
+    $mockFailMailer = new class([
+        'driver' => 'log',
+        'from_address' => 'no-reply@email.vlsi.gr',
+        'from_name' => 'Convota Mock Fail',
+        'log_file' => $testMailLog,
+    ], $audit, $sendAttempts) extends MailerService {
+        private int $attempts = 0;
+        public function __construct(array $config, AuditService $audit, int &$ref) {
+            parent::__construct($config, $audit);
+            $this->ref = &$ref;
+        }
+        private int $ref;
+        public function send(string|array $to, string $subject, string $bodyText, string $eventType = 'general_alert', ?int $actorUserId = null, ?int $orgId = null): bool {
+            $this->ref++;
+            $this->attempts++;
+            // Delegate with intentionally invalid address to trigger genuine email_failed audit log with zero external mail
+            return parent::send('invalid-recipient-no-at-sign', $subject, $bodyText, $eventType, $actorUserId, $orgId);
+        }
+    };
+    $propPostFail = $proposalModel->create([
+        'meeting_id' => $meetingId,
+        'title' => 'Post-Commit Mail Failure Proposal',
+        'voting_type' => 'yes_no_abstain',
+        'is_secret' => 1,
+        'timing_mode' => 'manual',
+    ], [], (int)$admin['id']);
+    $proposalModel->updateStatus($propPostFail, 'open', (int)$admin['id']);
+    $optsPostFail = $proposalModel->getOptions($propPostFail);
+    $failVotingSvc = new VotingService($db, $audit, $mockFailMailer);
+    $failEmailBefore = (int)$db->fetchColumn("SELECT COUNT(*) FROM audit_logs WHERE action = 'email_failed'");
+    $resPf1 = $failVotingSvc->castVote($propPostFail, (int)$eorn['id'], (int)$eornUser['id'], (int)$optsPostFail[0]['id'], 'post_commit_fail_1');
+    $attemptsAfterFirst = $sendAttempts;
+    $resPf2 = $failVotingSvc->castVote($propPostFail, (int)$eorn['id'], (int)$eornUser['id'], (int)$optsPostFail[0]['id'], 'post_commit_fail_1');
+    $pfVp = (int)$db->fetchColumn("SELECT COUNT(*) FROM vote_participation WHERE proposal_id = ?", [$propPostFail]);
+    $pfAb = (int)$db->fetchColumn("SELECT COUNT(*) FROM anonymous_ballots WHERE proposal_id = ?", [$propPostFail]);
+    $pfWeight = (float)$db->fetchColumn("SELECT SUM(vote_weight) FROM anonymous_ballots WHERE proposal_id = ?", [$propPostFail]);
+    $failEmailAfter = (int)$db->fetchColumn("SELECT COUNT(*) FROM audit_logs WHERE action = 'email_failed'");
+    assertP10(
+        "[A10.1] Post-commit mail failure preserves multi-proxy vote & idempotent replay skips resend",
+        ($resPf1['success'] ?? false) === true
+        && ($resPf2['idempotent_replay'] ?? false) === true
+        && $pfVp === 3 && $pfAb === 1 && $pfWeight === 4.0
+        && $failEmailAfter > $failEmailBefore
+        && $sendAttempts === $attemptsAfterFirst
+    );
+
+    // [A06.1] Recipient wording matches VotingService::notifyProxyGrantor() (all active members of grantor org)
+    $proxiesViewSrc = (string)file_get_contents(__DIR__ . '/../src/Views/proxies/index.php');
+    $ballotViewSrc = (string)file_get_contents(__DIR__ . '/../src/Views/proposals/ballot.php');
+    $guideSrc = (string)file_get_contents(__DIR__ . '/../documentation/ODIGOS_MELON_EL.md');
+    assertP10(
+        "[A06.1] Proxy disclosure wording consistently states all active members of grantor org",
+        str_contains($proxiesViewSrc, 'όλα τα ενεργά μέλη του εξουσιοδοτούντος φορέα')
+        && !str_contains($proxiesViewSrc, 'το αρχικό μέλος/φορέας')
+        && !str_contains($proxiesViewSrc, 'το αρχικό μέλος λαμβάνει email')
+        && str_contains($ballotViewSrc, 'όλα τα ενεργά μέλη του εξουσιοδοτούντος φορέα')
+        && str_contains($guideSrc, 'όλα τα ενεργά μέλη του εξουσιοδοτούντος φορέα')
+    );
+
     // Audit chain intact across all operations
     assertP10("[A09.1/Chain] SHA-256 audit chain intact after Phase 10 checks", $audit->verifyChain() === true);
 
