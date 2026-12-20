@@ -556,6 +556,101 @@ try {
         && !str_contains($resentBody, $chosenFailOptText)
     );
 
+    // [A10.1] External email proxy initial vs resend parity (open & secret) — zero email leak, exact holder label
+    $existingUowmProxy = $db->fetch("SELECT id FROM proxy_authorizations WHERE grantor_organization_id = ? AND status = 'active' LIMIT 1", [(int)$uowm['id']]);
+    if ($existingUowmProxy) {
+        $proxyModel->revoke((int)$existingUowmProxy['id'], (int)$admin['id'], 'Switch to external parity check');
+    }
+    $extParity = $proxyModel->create([
+        'grantor_organization_id' => (int)$uowm['id'],
+        'grantor_user_id' => (int)$uowmUser['id'],
+        'proxy_type' => 'email',
+        'proxy_email' => 'convota@email.vlsi.gr',
+        'proxy_name' => 'Maria Representative',
+        'scope_type' => 'meeting',
+        'meeting_id' => $meetingId,
+        'reference_note' => 'External resend parity',
+    ], (int)$admin['id'], 'admin_secretary');
+
+    $parityOk = true;
+    $lastExtPropId = 0;
+    foreach ([0 => 'Open', 1 => 'Secret'] as $isSec => $label) {
+        $extPropP = $proposalModel->create([
+            'meeting_id' => $meetingId,
+            'title' => "External Parity {$label} Proposal",
+            'voting_type' => 'yes_no_abstain',
+            'is_secret' => $isSec,
+            'timing_mode' => 'manual',
+        ], [], (int)$admin['id']);
+        $proposalModel->updateStatus($extPropP, 'open', (int)$admin['id']);
+        $extOptsP = $proposalModel->getOptions($extPropP);
+        $lastExtPropId = $extPropP;
+
+        $pMail = new MailerService([
+            'driver' => 'log',
+            'from_address' => 'no-reply@email.vlsi.gr',
+            'from_name' => 'Convota Parity Test',
+            'log_file' => $testMailLog,
+        ], $audit);
+        $pMail->enableCapture(true);
+        $pVote = new VotingService($db, $audit, $pMail);
+        $pVote->castExternalProxyVote($extPropP, (int)$extParity['id'], (int)$extOptsP[0]['id'], "ext_par_{$isSec}");
+        $initialMsg = $pMail->getCapturedMessages()[0] ?? ['subject' => '', 'body' => ''];
+
+        $pMail2 = new MailerService([
+            'driver' => 'log',
+            'from_address' => 'no-reply@email.vlsi.gr',
+            'from_name' => 'Convota Parity Resend',
+            'log_file' => $testMailLog,
+        ], $audit);
+        $pMail2->enableCapture(true);
+        $pVote2 = new VotingService($db, $audit, $pMail2);
+        $pVote2->resendProxyParticipationAlert($extPropP, (int)$uowm['id'], (int)$admin['id']);
+        $resentMsg = $pMail2->getCapturedMessages()[0] ?? ['subject' => '', 'body' => ''];
+
+        $expectedHolderLine = 'Εξουσιοδοτημένος εκπρόσωπος που ψήφισε: Maria Representative (Εξωτερικός Εξουσιοδοτημένος)';
+        $caseOk = ($initialMsg['subject'] === $resentMsg['subject'])
+            && str_contains((string)$initialMsg['body'], $expectedHolderLine)
+            && str_contains((string)$resentMsg['body'], $expectedHolderLine)
+            && !str_contains((string)$resentMsg['body'], 'convota@email.vlsi.gr')
+            && !str_contains((string)$resentMsg['body'], '[Εξουσιοδότηση]')
+            && !str_contains((string)$resentMsg['body'], (string)$extOptsP[0]['option_text']);
+        if (!$caseOk) {
+            $parityOk = false;
+        }
+    }
+    assertP10("[A06.1/A10.1] External proxy initial vs resend match exactly (open & secret, no email or choice leak)", $parityOk);
+
+    // [A10.1] CLI tool scripts/resend_proxy_alert.php works end-to-end without touching ballots
+    $cliScript = realpath(__DIR__ . '/../scripts/resend_proxy_alert.php');
+    $cliLogBefore = (int)$db->fetchColumn("SELECT COUNT(*) FROM audit_logs WHERE action = 'email_sent'");
+    $cliVpBefore = (int)$db->fetchColumn("SELECT COUNT(*) FROM vote_participation WHERE proposal_id = ?", [$lastExtPropId]);
+    $cliAbBefore = (int)$db->fetchColumn("SELECT COUNT(*) FROM anonymous_ballots WHERE proposal_id = ?", [$lastExtPropId]);
+    $cliOut = [];
+    $cliRc = 1;
+    exec(
+        'php ' . escapeshellarg((string)$cliScript)
+        . ' --proposal=' . $lastExtPropId
+        . ' --org=' . (int)$uowm['id']
+        . ' --db=' . escapeshellarg($testDbPath)
+        . ' --mail-log=' . escapeshellarg($testMailLog)
+        . ' --driver=log'
+        . ' --actor-user-id=' . (int)$admin['id'] . ' 2>&1',
+        $cliOut,
+        $cliRc
+    );
+    $cliLogAfter = (int)$db->fetchColumn("SELECT COUNT(*) FROM audit_logs WHERE action = 'email_sent'");
+    $cliVpAfter = (int)$db->fetchColumn("SELECT COUNT(*) FROM vote_participation WHERE proposal_id = ?", [$lastExtPropId]);
+    $cliAbAfter = (int)$db->fetchColumn("SELECT COUNT(*) FROM anonymous_ballots WHERE proposal_id = ?", [$lastExtPropId]);
+    assertP10(
+        "[A10.1] CLI scripts/resend_proxy_alert.php exits 0, logs email_sent, and leaves ballots/participation unchanged",
+        $cliRc === 0
+        && str_contains(implode("\n", $cliOut), 'OK: Resent participation-only confirmation')
+        && $cliLogAfter === ($cliLogBefore + 1)
+        && $cliVpAfter === $cliVpBefore
+        && $cliAbAfter === $cliAbBefore
+    );
+
     // Audit chain intact across all operations
     assertP10("[A09.1/Chain] SHA-256 audit chain intact after Phase 10 checks", $audit->verifyChain() === true);
 

@@ -348,7 +348,10 @@ class VotingService
             $actingUserId = $primary ? (int)$primary['id'] : 1;
         }
 
-        $proxyHolderName = (string)($proxy['proxy_name'] ?: $proxy['proxy_email']);
+        [$proxyHolderName, $proxyHolderOrgLabel] = $this->resolveExternalProxyHolder(
+            (string)($proxy['proxy_name'] ?? ''),
+            (string)($proxy['proxy_email'] ?? '')
+        );
         $voterSnapshot = "{$proxyHolderName} ({$proxy['proxy_email']}) [Εξουσιοδότηση]";
 
         $this->db->beginTransactionImmediate();
@@ -411,7 +414,7 @@ class VotingService
                 !empty($proxy['grantor_user_id']) ? (int)$proxy['grantor_user_id'] : null,
                 (string)$org['name'],
                 $proxyHolderName,
-                'Εξωτερικός Εξουσιοδοτημένος',
+                $proxyHolderOrgLabel,
                 (string)$proposal['title'],
                 $timestamp,
                 (bool)$proposal['is_secret'],
@@ -500,6 +503,19 @@ class VotingService
     }
 
     /**
+     * Canonical display label for an external email proxy holder, shared between
+     * initial confirmation and independent resend (no email appended when proxy_name is set).
+     *
+     * @return array{0: string, 1: string}
+     */
+    private function resolveExternalProxyHolder(string $proxyName, string $proxyEmail): array
+    {
+        $name = trim($proxyName);
+        $holderName = $name !== '' ? $name : trim($proxyEmail);
+        return [$holderName, 'Εξωτερικός Εξουσιοδοτημένος'];
+    }
+
+    /**
      * Independently resend a proxy participation confirmation email without touching any ballot table.
      * Safe under A06.1 & A09.1 because participation confirmations never contain the vote choice (A10.1).
      */
@@ -509,8 +525,9 @@ class VotingService
             SELECT vp.voter_name_snapshot, vp.voted_at, vp.proxy_authorization_id,
                    p.title AS proposal_title, p.is_secret,
                    o.name AS grantor_org_name,
-                   pa.grantor_user_id, pa.proxy_type, pa.proxy_name,
-                   pu.name AS proxy_user_name, po.name AS proxy_org_name
+                   pa.grantor_user_id, pa.proxy_type, pa.proxy_name, pa.proxy_email,
+                   pu.name AS proxy_user_name, pu.surname AS proxy_user_surname,
+                   po.name AS proxy_org_name
             FROM vote_participation vp
             JOIN proposals p ON p.id = vp.proposal_id
             JOIN organizations o ON o.id = vp.organization_id
@@ -525,13 +542,17 @@ class VotingService
             throw new RuntimeException("No recorded proxy participation found for this proposal and organization.");
         }
 
-        $isExternal = (($row['proxy_type'] ?? '') === 'external_email');
-        $holderName = $isExternal
-            ? (string)($row['proxy_name'] ?: $row['voter_name_snapshot'])
-            : (string)($row['proxy_user_name'] ?: $row['voter_name_snapshot']);
-        $holderOrgName = $isExternal
-            ? 'Εξωτερικός Εξουσιοδοτημένος'
-            : (string)($row['proxy_org_name'] ?? '');
+        $isExternal = (($row['proxy_type'] ?? '') === 'email');
+        if ($isExternal) {
+            [$holderName, $holderOrgName] = $this->resolveExternalProxyHolder(
+                (string)($row['proxy_name'] ?? ''),
+                (string)($row['proxy_email'] ?? '')
+            );
+        } else {
+            $memberFullName = trim(((string)($row['proxy_user_name'] ?? '')) . ' ' . ((string)($row['proxy_user_surname'] ?? '')));
+            $holderName = $memberFullName !== '' ? $memberFullName : (string)$row['voter_name_snapshot'];
+            $holderOrgName = (string)($row['proxy_org_name'] ?? '');
+        }
 
         return $this->notifyProxyGrantor(
             $grantorOrgId,
