@@ -106,3 +106,9 @@ Structured history of sessions, decisions, fixes, and verification results for `
 - **Bilingual UI (EL default / EN):** Added `current_lang()`, `t()`, `lang_switcher_html()` (inline SVG Greek/UK flags) in `src/helpers.php`, safe same-origin `GET /lang?set=el|en` route in `src/App.php` (fixed `self::detectBasePath()`, open-redirect guard verified), CSS in `app.css` & `projector.css`, translated all **28/28 views** + `QuorumService` `status_message`. Selection persists in `$_SESSION['convota_lang']` and resets to Greek on session timeout.
 - **Docs & PDFs:** Updated `README.md`, `README-GR.md`, `AGENTS.md`, `ODIGOS_MELON_EL.md`+`.pdf`, `ODIGOS_DIACHEIRISTON_EL.md`+`.pdf`.
 - **Verification:** `ALL_PHP_LINT_OK`; `run_all_tests.php` **10/10 PASS (255/255, `ZERO_POLLUTION_OK`)** + Phase 3 **27/27 PASS** after `QuorumService` update; open-redirect check `302 -> /convota/login`; live remote Playwright EL→EN→persistence visually verified on `/login`, `/dashboard` (single-row `1280px` navbar!), and `/proxies` (`Pixel 5`), 0 overflow/JS/network errors.
+
+## 2026-12-20 19:08 — convota: Arbitrary Subpath Portability (/mywebsites/theconvotasite) — Antigravity (Gemini Helium)
+- **Commit:** `cd589eb` (`main`, pushed to `origin`).
+- Upgraded `App::detectBasePath()` to auto-detect any subpath from `SCRIPT_NAME` (stripping `/public/index.php` or `/index.php`).
+- Verified 6/6 cases (root, `/public/index.php`, `/mywebsites/theconvotasite/public/index.php`, `/mywebsites/theconvotasite/index.php`, `X-Forwarded-Prefix`, legacy `/convota`) + `test_nginx_routing.php` **16/16 PASS** + live `200 OK`.
+- Documented relocation steps (`APP_BASE_URL`, `config/config.local.php`, `config/convota.conf`, perms, `MAIL_FROM_ADDRESS`) in `README.md`, `README-GR.md`, and `documentation/ADMINISTRATOR_GUIDE.md`.
