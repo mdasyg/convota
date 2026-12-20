@@ -651,33 +651,185 @@ try {
         && $cliAbAfter === $cliAbBefore
     );
 
-    // [A07.1] Authenticated changePassword: wrong/short/same rejected, valid revokes tokens & logs password_changed
+    // [A10.1] CLI scripts/resend_proxy_alert.php also works WITHOUT --db using config['database']['path']
+    $cliNoDbDir = $tmpDir . '/cli_nodb';
+    @mkdir($cliNoDbDir . '/scripts', 0700, true);
+    @mkdir($cliNoDbDir . '/config', 0700, true);
+    symlink(realpath(__DIR__ . '/../src'), $cliNoDbDir . '/src');
+    copy((string)$cliScript, $cliNoDbDir . '/scripts/resend_proxy_alert.php');
+    file_put_contents(
+        $cliNoDbDir . '/config/config.php',
+        "<?php return ['database' => ['path' => " . var_export($testDbPath, true) . ", 'timeout' => 5000], 'mail' => ['driver' => 'log', 'from_address' => 'no-reply@email.vlsi.gr', 'from_name' => 'Convota CLI Default Test', 'log_file' => " . var_export($testMailLog, true) . "]];"
+    );
+    $cliNoDbOut = [];
+    $cliNoDbRc = 1;
+    $cliLogBefore2 = (int)$db->fetchColumn("SELECT COUNT(*) FROM audit_logs WHERE action = 'email_sent'");
+    $cliVpBefore2 = (int)$db->fetchColumn("SELECT COUNT(*) FROM vote_participation WHERE proposal_id = ?", [$lastExtPropId]);
+    $cliAbBefore2 = (int)$db->fetchColumn("SELECT COUNT(*) FROM anonymous_ballots WHERE proposal_id = ?", [$lastExtPropId]);
+    exec(
+        'php ' . escapeshellarg($cliNoDbDir . '/scripts/resend_proxy_alert.php')
+        . ' --proposal=' . $lastExtPropId
+        . ' --org=' . (int)$uowm['id']
+        . ' --driver=log'
+        . ' --actor-user-id=' . (int)$admin['id'] . ' 2>&1',
+        $cliNoDbOut,
+        $cliNoDbRc
+    );
+    $cliLogAfter2 = (int)$db->fetchColumn("SELECT COUNT(*) FROM audit_logs WHERE action = 'email_sent'");
+    $cliVpAfter2 = (int)$db->fetchColumn("SELECT COUNT(*) FROM vote_participation WHERE proposal_id = ?", [$lastExtPropId]);
+    $cliAbAfter2 = (int)$db->fetchColumn("SELECT COUNT(*) FROM anonymous_ballots WHERE proposal_id = ?", [$lastExtPropId]);
+    @unlink($cliNoDbDir . '/scripts/resend_proxy_alert.php');
+    @unlink($cliNoDbDir . '/config/config.php');
+    @unlink($cliNoDbDir . '/src');
+    @rmdir($cliNoDbDir . '/scripts');
+    @rmdir($cliNoDbDir . '/config');
+    @rmdir($cliNoDbDir);
+    assertP10(
+        "[A10.1] CLI scripts/resend_proxy_alert.php works WITHOUT --db (reads database.path), exits 0, leaves ballots unchanged",
+        $cliNoDbRc === 0
+        && str_contains(implode("\n", $cliNoDbOut), 'OK: Resent participation-only confirmation')
+        && $cliLogAfter2 === ($cliLogBefore2 + 1)
+        && $cliVpAfter2 === $cliVpBefore2
+        && $cliAbAfter2 === $cliAbBefore2
+    );
+
+    // [A09.1] Watchdog handles smaller, same-size, truncate+grow, notifier failure/recovery, and zero duplicates
+    $wdScript = realpath(__DIR__ . '/../scripts/mail_watchdog.sh');
+    $wdDir = $tmpDir . '/wd_test';
+    @mkdir($wdDir, 0700, true);
+    $wdLog = $wdDir . '/mail.log';
+    $wdState = $wdDir . '/watchdog.state';
+    $wdCalls = $wdDir . '/notify.calls';
+    $wdFailFlag = $wdDir . '/notify.fail';
+    $wdNotifier = $wdDir . '/notifier.sh';
+    file_put_contents($wdNotifier, "#!/usr/bin/env bash\nif [[ -f " . escapeshellarg($wdFailFlag) . " ]]; then exit 9; fi\necho \"CALL\" >> " . escapeshellarg($wdCalls) . "\nexit 0\n");
+    chmod($wdNotifier, 0700);
+    $runWd = static function (string $notifierPath) use ($wdScript, $wdLog, $wdState): array {
+        $out = [];
+        $rc = 99;
+        exec('bash ' . escapeshellarg((string)$wdScript) . ' --log=' . escapeshellarg($wdLog) . ' --state=' . escapeshellarg($wdState) . ' --notifier=' . escapeshellarg($notifierPath) . ' 2>&1', $out, $rc);
+        return [$rc, implode("\n", $out)];
+    };
+    $countCalls = static fn(): int => is_file($wdCalls) ? count(file($wdCalls, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: []) : 0;
+
+    // 1. Initial failure -> exit 1, 1 call; re-run -> exit 0, still 1 call
+    $lineOk1 = json_encode(['status' => 'SENT', 'correlation_id' => 'ok1', 'event_type' => 't']) . "\n";
+    $lineFail1 = json_encode(['status' => 'FAILED', 'correlation_id' => 'f1', 'event_type' => 'proxy_vote_alert']) . "\n";
+    file_put_contents($wdLog, $lineOk1 . $lineFail1);
+    [$rc1] = $runWd($wdNotifier);
+    $c1 = $countCalls();
+    [$rc1b] = $runWd($wdNotifier);
+    $c1b = $countCalls();
+
+    // 2. Smaller replacement file with failure at start
+    $lineFail2 = json_encode(['status' => 'FAILED', 'correlation_id' => 'f2', 'event_type' => 't']) . "\n";
+    file_put_contents($wdLog, $lineFail2);
+    [$rc2] = $runWd($wdNotifier);
+    $c2 = $countCalls();
+
+    // 3. Same-size replacement (copytruncate + exact same byte length, failure at start)
+    $prevSize = strlen($lineFail2);
+    $sameSizeContent = str_replace('f2', 'f3', $lineFail2);
+    assert(strlen($sameSizeContent) === $prevSize);
+    file_put_contents($wdLog, $sameSizeContent);
+    [$rc3] = $runWd($wdNotifier);
+    $c3 = $countCalls();
+
+    // 4. Truncate + grow LARGER than old offset with failure at start
+    $lineFail4 = json_encode(['status' => 'FAILED', 'correlation_id' => 'f4', 'event_type' => 't']) . "\n";
+    file_put_contents($wdLog, $lineFail4 . $lineOk1 . $lineOk1);
+    [$rc4] = $runWd($wdNotifier);
+    $c4 = $countCalls();
+
+    // 5. Notifier failure -> exit 3, offset NOT advanced -> recovery -> exit 1 (+1 call) -> re-run exit 0 (no duplicate)
+    file_put_contents($wdFailFlag, '1');
+    file_put_contents($wdLog, json_encode(['status' => 'FAILED', 'correlation_id' => 'f5', 'event_type' => 't']) . "\n", FILE_APPEND);
+    [$rc5Fail, $out5Fail] = $runWd($wdNotifier);
+    $c5Fail = $countCalls();
+    @unlink($wdFailFlag);
+    [$rc5Recover] = $runWd($wdNotifier);
+    $c5Recover = $countCalls();
+    [$rc5Again] = $runWd($wdNotifier);
+    $c5Again = $countCalls();
+
+    // 6. Missing notifier -> exit 3, offset NOT advanced
+    file_put_contents($wdLog, json_encode(['status' => 'FAILED', 'correlation_id' => 'f6', 'event_type' => 't']) . "\n", FILE_APPEND);
+    [$rc6Miss] = $runWd($wdDir . '/does_not_exist.sh');
+    $c6Miss = $countCalls();
+    [$rc6Fix] = $runWd($wdNotifier);
+    $c6Fix = $countCalls();
+
+    foreach (glob($wdDir . '/*') ?: [] as $f) { @unlink($f); }
+    @rmdir($wdDir);
+
+    assertP10(
+        "[A09.1] Watchdog detects shrink, same-size replacement, truncate+grow & retries failed/missing notifier without duplicates",
+        $rc1 === 1 && $c1 === 1 && $rc1b === 0 && $c1b === 1
+        && $rc2 === 1 && $c2 === 2
+        && $rc3 === 1 && $c3 === 3
+        && $rc4 === 1 && $c4 === 4
+        && $rc5Fail === 3 && str_contains($out5Fail, 'ALERT_DELIVERY_FAILED') && $c5Fail === 4
+        && $rc5Recover === 1 && $c5Recover === 5 && $rc5Again === 0 && $c5Again === 5
+        && $rc6Miss === 3 && $c6Miss === 5 && $rc6Fix === 1 && $c6Fix === 6
+    );
+
+    // [A07.1] Authenticated changePassword: wrong/short/same/4-Greek-char rejected, 8-Greek-char & valid revoke tokens
     $cpUser = $eornUser;
     $cpId = (int)$cpUser['id'];
     $cpCurrent = 'TempCpPass!123';
+    $cpGreekShort = 'αβγδ';        // 4 chars, 8 bytes -> MUST FAIL under mb_strlen
+    $cpGreekOk = 'αβγδεζηθ';       // 8 chars, 16 bytes -> MUST PASS under mb_strlen
     $cpNext = 'NewCpPass!4567';
     $db->execute("UPDATE users SET password_hash = ? WHERE id = ?", [AuthService::hashPassword($cpCurrent), $cpId]);
     $auth->issueRememberCookie($cpId, '127.0.0.1', 'cp-test');
     $auth->createApiToken($cpId, 'cp-device');
     $badCur = $auth->changePassword($cpId, 'WrongCurrent!1', $cpNext);
     $shortNew = $auth->changePassword($cpId, $cpCurrent, 'short');
+    $greekShortRes = $auth->changePassword($cpId, $cpCurrent, $cpGreekShort);
     $sameNew = $auth->changePassword($cpId, $cpCurrent, $cpCurrent);
-    $goodChange = $auth->changePassword($cpId, $cpCurrent, $cpNext);
+    $greekOkRes = $auth->changePassword($cpId, $cpCurrent, $cpGreekOk);
+    $goodChange = $auth->changePassword($cpId, $cpGreekOk, $cpNext);
     $cpRemLeft = (int)$db->fetchColumn("SELECT COUNT(*) FROM remember_tokens WHERE user_id = ?", [$cpId]);
     $cpApiLeft = (int)$db->fetchColumn("SELECT COUNT(*) FROM api_tokens WHERE user_id = ?", [$cpId]);
     $cpAuditOk = (int)$db->fetchColumn("SELECT COUNT(*) FROM audit_logs WHERE action = 'password_changed' AND user_id = ?", [$cpId]);
     $cpHashRow = $db->fetch("SELECT password_hash FROM users WHERE id = ?", [$cpId]);
     assertP10(
-        "[A07.1] changePassword rejects wrong/short/same and valid change revokes tokens & logs password_changed",
+        "[A07.1] changePassword enforces Unicode mb_strlen >= 8, rejects wrong/short/same, revokes tokens & logs password_changed",
         $badCur['success'] === false
         && $shortNew['success'] === false
+        && $greekShortRes['success'] === false
         && $sameNew['success'] === false
+        && $greekOkRes['success'] === true
         && $goodChange['success'] === true
         && $cpRemLeft === 0 && $cpApiLeft === 0
-        && $cpAuditOk >= 1
+        && $cpAuditOk >= 2
         && password_verify($cpNext, (string)($cpHashRow['password_hash'] ?? ''))
         && !password_verify($cpCurrent, (string)($cpHashRow['password_hash'] ?? ''))
     );
+
+    // [A01/A02] SecurityHeaders::isSameOrigin checks full scheme + host + effective port
+    $savedServer = [
+        'HTTPS' => $_SERVER['HTTPS'] ?? null,
+        'HTTP_HOST' => $_SERVER['HTTP_HOST'] ?? null,
+        'HTTP_X_FORWARDED_HOST' => $_SERVER['HTTP_X_FORWARDED_HOST'] ?? null,
+        'HTTP_X_FORWARDED_PROTO' => $_SERVER['HTTP_X_FORWARDED_PROTO'] ?? null,
+        'HTTP_X_FORWARDED_PORT' => $_SERVER['HTTP_X_FORWARDED_PORT'] ?? null,
+        'SERVER_PORT' => $_SERVER['SERVER_PORT'] ?? null,
+    ];
+    $_SERVER['HTTPS'] = 'on';
+    $_SERVER['HTTP_HOST'] = 'convota.example';
+    unset($_SERVER['HTTP_X_FORWARDED_HOST'], $_SERVER['HTTP_X_FORWARDED_PROTO'], $_SERVER['HTTP_X_FORWARDED_PORT']);
+    $_SERVER['SERVER_PORT'] = '443';
+    $soOk = \Convota\Security\SecurityHeaders::isSameOrigin('https://convota.example/convota/proxies')
+        && \Convota\Security\SecurityHeaders::isSameOrigin('https://convota.example:443/convota/proxies')
+        && \Convota\Security\SecurityHeaders::isSameOrigin('/convota/proxies');
+    $soBad = !\Convota\Security\SecurityHeaders::isSameOrigin('http://convota.example/convota/proxies')
+        && !\Convota\Security\SecurityHeaders::isSameOrigin('https://convota.example:8443/convota/proxies')
+        && !\Convota\Security\SecurityHeaders::isSameOrigin('https://evil.example/convota/proxies');
+    foreach ($savedServer as $k => $v) {
+        if ($v === null) { unset($_SERVER[$k]); } else { $_SERVER[$k] = $v; }
+    }
+    assertP10("[A01/A02] SecurityHeaders::isSameOrigin enforces scheme, host, and effective port", $soOk && $soBad);
 
     // [i18n] Bilingual EL/EN helpers: default 'el', session switch 'en', invalid ignored, unset resets to 'el'
     require_once __DIR__ . '/../src/helpers.php';

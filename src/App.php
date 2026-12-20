@@ -240,21 +240,15 @@ class App
             return self::baseUrl($fallback);
         }
 
-        // If an absolute URL is supplied, verify it matches our current host
+        // If an absolute URL is supplied, verify it matches our full current origin (scheme + host + port)
         if (preg_match('#^https?://#i', $path)) {
-            $parsed = parse_url($path);
-            $targetHost = strtolower($parsed['host'] ?? '');
-
-            $currentHostHeader = $_SERVER['HTTP_X_FORWARDED_HOST'] ?? ($_SERVER['HTTP_HOST'] ?? '');
-            $currentHost = strtolower(explode(':', explode(',', $currentHostHeader)[0])[0]);
-
-            if (!empty($targetHost) && !empty($currentHost) && $targetHost === $currentHost) {
-                // Same host: extract the internal path and query
+            if (SecurityHeaders::isSameOrigin($path)) {
+                $parsed = parse_url($path);
                 $localPath = ($parsed['path'] ?? '/') . (!empty($parsed['query']) ? '?' . $parsed['query'] : '');
                 return self::baseUrl($localPath);
             }
 
-            // Untrusted external host: redirect to safe fallback
+            // Untrusted external origin: redirect to safe fallback
             return self::baseUrl($fallback);
         }
 
@@ -410,11 +404,9 @@ class App
             $fallback = $this->auth->user() ? '/dashboard' : '/login';
             $target = $fallback;
             $referer = $_SERVER['HTTP_REFERER'] ?? '';
-            if ($referer !== '') {
+            if ($referer !== '' && SecurityHeaders::isSameOrigin($referer)) {
                 $refParts = parse_url($referer);
-                $reqHost = strtolower(explode(':', $_SERVER['HTTP_HOST'] ?? '')[0]);
-                $refHost = strtolower((string)($refParts['host'] ?? ''));
-                if ($refHost === '' || $refHost === $reqHost) {
+                if (is_array($refParts)) {
                     $refPath = (string)($refParts['path'] ?? '/');
                     $bp = self::detectBasePath();
                     if ($bp !== '' && str_starts_with($refPath, $bp)) {

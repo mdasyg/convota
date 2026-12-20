@@ -13,16 +13,16 @@ use Convota\Security\Csrf;
 
     <!-- Tab 1: Member Email & Password -->
     <div id="tab-member" class="tab-content" role="tabpanel" style="<?= ($activeTab ?? 'member') === 'member' ? 'display: block;' : 'display: none;' ?>">
-        <form action="<?= url('/auth/login') ?>" method="POST" data-prevent-double>
+        <form action="<?= url('/auth/login') ?>" method="POST" data-prevent-double class="auth-form">
             <?= Csrf::field() ?>
 
-            <div class="field">
+            <div class="field auth-field">
                 <label class="form-label" for="email"><?= t('Ηλεκτρονικό ταχυδρομείο (Email)', 'Email address') ?></label>
                 <input type="email" id="email" name="email" class="form-control" placeholder="convota@email.vlsi.gr" autocomplete="username" required autofocus>
             </div>
 
-            <div class="field">
-                <div class="cluster cluster--between">
+            <div class="field auth-field">
+                <div class="cluster cluster--between auth-label-row">
                     <label class="form-label" for="password"><?= t('Κωδικός πρόσβασης', 'Password') ?></label>
                     <a href="<?= url('/auth/forgot-password') ?>" class="auth-helper-link"><?= t('Ξεχάσατε τον κωδικό;', 'Forgot password?') ?></a>
                 </div>
@@ -32,12 +32,12 @@ use Convota\Security\Csrf;
                 </div>
             </div>
 
-            <label style="display: flex; align-items: center; gap: 0.6rem; cursor: pointer; min-height: 2.75rem; font-size: 0.92rem; color: var(--text-main);">
-                <input type="checkbox" id="remember_me" name="remember_me" value="1" style="width: 1.15rem; height: 1.15rem; accent-color: var(--primary);">
+            <label class="auth-remember">
+                <input type="checkbox" id="remember_me" name="remember_me" value="1">
                 <span><?= t('Να παραμείνω συνδεδεμένος (30 ημέρες)', 'Keep me signed in (30 days)') ?></span>
             </label>
 
-            <button type="submit" class="btn btn-primary btn-block btn-lg" style="margin-top: var(--s2);" data-busy-text="<?= t('Σύνδεση…', 'Signing in…') ?>">
+            <button type="submit" class="btn btn-primary btn-block btn-lg" data-busy-text="<?= t('Σύνδεση…', 'Signing in…') ?>">
                 <?= t('Είσοδος στη Συνέλευση', 'Sign in to Assembly') ?>
             </button>
         </form>
@@ -45,10 +45,10 @@ use Convota\Security\Csrf;
 
     <!-- Tab 2: Organization Shared Access Code -->
     <div id="tab-hash" class="tab-content" role="tabpanel" style="<?= ($activeTab ?? '') === 'hash' ? 'display: block;' : 'display: none;' ?>">
-        <form action="<?= url('/auth/hash-login') ?>" method="POST" data-prevent-double>
+        <form action="<?= url('/auth/hash-login') ?>" method="POST" data-prevent-double class="auth-form">
             <?= Csrf::field() ?>
 
-            <div class="field">
+            <div class="field auth-field">
                 <label class="form-label" for="hash"><?= t('Κοινός κωδικός πρόσβασης φορέα', 'Shared organization access key') ?></label>
                 <div class="input-group">
                     <input type="password" id="hash" name="hash" class="form-control" placeholder="<?= t('Επικολλήστε τον κωδικό που λάβατε', 'Paste the access key you received') ?>" required>
@@ -59,14 +59,9 @@ use Convota\Security\Csrf;
                 </p>
             </div>
 
-            <button type="submit" class="btn btn-primary btn-block btn-lg" style="margin-top: var(--s3);" data-busy-text="<?= t('Έλεγχος κωδικού…', 'Verifying key…') ?>">
+            <button type="submit" class="btn btn-primary btn-block btn-lg" data-busy-text="<?= t('Έλεγχος κωδικού…', 'Verifying key…') ?>">
                 <?= t('Είσοδος στον Φορέα μου', 'Enter My Organization') ?>
             </button>
         </form>
-    </div>
-
-    <div class="help-box" style="margin-top: var(--s5);">
-        <strong><?= t('Δεν ξέρετε ποια καρτέλα να διαλέξετε;', 'Not sure which tab to choose?') ?></strong>
-        <p><?= t('Χρησιμοποιήστε <strong>Με Email</strong> αν έχετε προσωπικό λογαριασμό. Αν λάβατε ειδικό σύνδεσμο εξουσιοδότησης στο email σας, απλώς πατήστε τον σύνδεσμο απευθείας από το μήνυμα.', 'Use <strong>With Email</strong> if you have a personal account. If you received a special proxy authorization link by email, simply click the link directly inside that message.') ?></p>
     </div>
 </div>

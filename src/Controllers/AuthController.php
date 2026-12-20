@@ -135,7 +135,7 @@ class AuthController
             $password = $_POST['password'] ?? '';
             $passwordConfirm = $_POST['password_confirm'] ?? '';
 
-            if (strlen($password) < 8) {
+            if (mb_strlen($password, 'UTF-8') < 8) {
                 $this->app->setFlash('danger', 'Password must be at least 8 characters long.');
                 $this->app->render('auth/reset_password', ['token' => $token], 'auth_layout');
                 return;
@@ -182,7 +182,7 @@ class AuthController
                 return;
             }
 
-            if (strlen($newPassword) < 8) {
+            if (mb_strlen($newPassword, 'UTF-8') < 8) {
                 $this->app->setFlash('danger', 'Ο νέος κωδικός πρέπει να έχει τουλάχιστον 8 χαρακτήρες.');
                 $this->app->render('auth/change_password', ['title' => 'Αλλαγή κωδικού'], 'layout');
                 return;

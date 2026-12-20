@@ -51,11 +51,12 @@ if ($proposalId <= 0 || $orgId <= 0) {
     exit(2);
 }
 
+$defaultDbPath = (string)($config['database']['path'] ?? '');
 $dbPath = isset($options['db']) && is_string($options['db']) && trim($options['db']) !== ''
     ? trim($options['db'])
-    : (string)$config['db']['path'];
+    : $defaultDbPath;
 
-if (!is_file($dbPath)) {
+if ($dbPath === '' || !is_file($dbPath)) {
     fwrite(STDERR, "ERROR: Database file not found: {$dbPath}\n");
     exit(3);
 }

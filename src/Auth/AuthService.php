@@ -580,7 +580,7 @@ class AuthService
             return ['success' => false, 'error' => 'Ο τρέχων κωδικός πρόσβασης δεν είναι σωστός.'];
         }
 
-        if (strlen($newPassword) < 8) {
+        if (mb_strlen($newPassword, 'UTF-8') < 8) {
             return ['success' => false, 'error' => 'Ο νέος κωδικός πρέπει να έχει τουλάχιστον 8 χαρακτήρες.'];
         }
 

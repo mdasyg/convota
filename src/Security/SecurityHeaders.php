@@ -76,12 +76,7 @@ class SecurityHeaders
             'http://127.0.0.1'
         ];
 
-        $parsed = parse_url($origin);
-        $host = strtolower($parsed['host'] ?? '');
-        $currentHostHeader = $_SERVER['HTTP_X_FORWARDED_HOST'] ?? ($_SERVER['HTTP_HOST'] ?? '');
-        $currentHost = strtolower(explode(':', explode(',', $currentHostHeader)[0])[0]);
-
-        if (in_array($origin, $allowedOrigins, true) || (!empty($host) && !empty($currentHost) && $host === $currentHost)) {
+        if (in_array($origin, $allowedOrigins, true) || self::isSameOrigin($origin)) {
             header("Access-Control-Allow-Origin: {$origin}");
             header('Access-Control-Allow-Credentials: true');
             header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
@@ -92,6 +87,59 @@ class SecurityHeaders
             http_response_code(204);
             exit;
         }
+    }
+
+    /**
+     * Check whether a URL matches the current request's full origin (scheme + host + effective port).
+     * Relative URLs without scheme/host are treated as same-origin.
+     */
+    public static function isSameOrigin(string $url): bool
+    {
+        $parsed = parse_url($url);
+        if ($parsed === false) {
+            return false;
+        }
+
+        $targetHost = strtolower((string)($parsed['host'] ?? ''));
+        $targetScheme = strtolower((string)($parsed['scheme'] ?? ''));
+        if ($targetHost === '' && $targetScheme === '') {
+            return true;
+        }
+
+        $currentScheme = self::isHttps() ? 'https' : 'http';
+        $currentHostHeader = (string)($_SERVER['HTTP_X_FORWARDED_HOST'] ?? ($_SERVER['HTTP_HOST'] ?? ''));
+        $currentAuthority = trim(explode(',', $currentHostHeader)[0]);
+        if ($currentAuthority === '') {
+            return false;
+        }
+
+        $currentParsed = parse_url($currentScheme . '://' . $currentAuthority);
+        if ($currentParsed === false || empty($currentParsed['host'])) {
+            return false;
+        }
+
+        $currentHost = strtolower((string)$currentParsed['host']);
+        $currentDefaultPort = $currentScheme === 'https' ? 443 : 80;
+        $currentPort = isset($currentParsed['port']) ? (int)$currentParsed['port'] : $currentDefaultPort;
+        if (!isset($currentParsed['port']) && isset($_SERVER['HTTP_X_FORWARDED_PORT']) && ctype_digit((string)$_SERVER['HTTP_X_FORWARDED_PORT'])) {
+            $currentPort = (int)$_SERVER['HTTP_X_FORWARDED_PORT'];
+        } elseif (!isset($currentParsed['port']) && empty($_SERVER['HTTP_X_FORWARDED_HOST']) && isset($_SERVER['SERVER_PORT']) && ctype_digit((string)$_SERVER['SERVER_PORT'])) {
+            $sp = (int)$_SERVER['SERVER_PORT'];
+            if ($sp !== $currentDefaultPort) {
+                $currentPort = $sp;
+            }
+        }
+
+        $effectiveTargetScheme = $targetScheme !== '' ? $targetScheme : $currentScheme;
+        $targetDefaultPort = $effectiveTargetScheme === 'https' ? 443 : ($effectiveTargetScheme === 'http' ? 80 : 0);
+        if ($targetDefaultPort === 0) {
+            return false;
+        }
+        $targetPort = isset($parsed['port']) ? (int)$parsed['port'] : $targetDefaultPort;
+
+        return $effectiveTargetScheme === $currentScheme
+            && $targetHost === $currentHost
+            && $targetPort === $currentPort;
     }
 
     /**

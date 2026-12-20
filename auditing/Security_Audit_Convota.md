@@ -644,3 +644,17 @@
 | Χωριστές λειτουργικές δοκιμές CLI και watchdog | Εκτός των παραπάνω αθροισμάτων. Οι αποκλίσεις παρατίθενται στον πρώτο πίνακα. |
 
 Για τον έλεγχο του watchdog χρησιμοποιήθηκαν συνθετικές γραμμές και τοπικός παραλήπτης σε προσωρινό αντίγραφο του script. Οι έλεγχοι εγκατάστασης περιορίστηκαν σε ρυθμίσεις, μεταδεδομένα και τρεις ενδείξεις ύπαρξης συμβάντων μέσω SQLite μόνο ανάγνωσης. Δεν εξήχθησαν τιμές διαπιστευτηρίων ή περιεχόμενα μηνυμάτων. Τα προσωρινά αντίγραφα αφαιρέθηκαν. Δεν τροποποιήθηκαν κώδικας εφαρμογής, δεδομένα ή υπηρεσίες παραγωγής. Δεν έγινε δοκιμή διείσδυσης, νέα δοκιμή browser ή πιστοποίηση του συνόλου της εφαρμογής.
+
+---
+
+## Διορθώσεις 3ου Επανελέγχου (`3c8df8c`), About Partial & Wide Login — 20/12/2026
+
+| ID | Αλλαγή & Επαλήθευση |
+|---|---|
+| **A10.1 (CLI χωρίς `--db`)** | Στο `scripts/resend_proxy_alert.php:54-62` διορθώθηκε το config key από `$config['db']['path']` σε `$config['database']['path']` (ίδιο με `src/App.php:36` & `config/config.php:43-46`). Νέα δοκιμή στο `tests/test_phase10_audit_remediation.php` εκτελεί το CLI **χωρίς** `--db` και επιβεβαιώνει exit `0`, μία καταγραφή `email_sent` και αμετάβλητες συμμετοχές/ψηφοδέλτια. |
+| **A09.1 (Watchdog v2: rotation + delivery durability)** | Το `scripts/mail_watchdog.sh` αναβαθμίστηκε σε state file v2 (JSON: `inode`, `offset`, `anchor_sha256`, `pending_retry`, `last_delivery_error`). Ανιχνεύει σμίκρυνση, αλλαγή inode, `copytruncate`, αντικατάσταση **ίδιου μεγέθους** και truncate+αύξηση πέρα από το παλιό offset. Δεν προχωρά το committed offset αν ο notifier λείπει ή αποτύχει (exit `3`, `ALERT_DELIVERY_FAILED`), και επαναδοκιμάζει χωρίς διπλή ειδοποίηση όταν αποκατασταθεί. Προστέθηκε `--notifier=PATH` και πλήρης σουίτα 6 σεναρίων στο Phase 10. *(Το `config/convota.crontab` παραμένει υπόδειγμα εκτός `/etc/cron.d/` μέχρι να το ενεργοποιήσει ο διαχειριστής.)* |
+| **A07.1 (Unicode μήκος κωδικού)** | Αντικαταστάθηκε το `strlen()` με `mb_strlen(..., 'UTF-8')` στα `src/Auth/AuthService.php:583` (`changePassword`) και `src/Controllers/AuthController.php:138,185` (`resetPassword`, `changePassword`). Νέα δοκιμή στο Phase 10: 4 ελληνικοί χαρακτήρες (8 bytes) απορρίπτονται, 8 ελληνικοί (16 bytes) γίνονται δεκτοί. |
+| **A01 / A02 (Same-Origin)** | Προστέθηκε το `SecurityHeaders::isSameOrigin(string $url): bool` (`src/Security/SecurityHeaders.php:94-142`) που συγκρίνει πλήρες origin (`scheme + host + effective port`), και χρησιμοποιείται πλέον σε `applyCors()`, `App::sanitizeRedirectUrl()` και `GET /lang` (`src/App.php`). Καλύφθηκε με δοκιμή στο Phase 10 (`https` vs `http`, `:8443` vs `:443`, default port, relative path). |
+| **UI / DRY** | Δημιουργήθηκε το ενιαίο `src/Views/partials/about_modal.php` («Ιδέα, Αρχιτεκτονική και Υλοποίηση») που γίνεται `require` από τα `layout.php` & `auth_layout.php` (ενημερώθηκε και το `README.md`). Αναβαθμίστηκε το login σε wide two-column layout (`880px` desktop, compact mobile, `white-space: nowrap` στο `.lang-btn`). `tools/ui_check.py --ux`: `PASS` σε 6/6 profiles × 3 σελίδες, `js_errors=[]`, `overflow=[]`. |
+
+- **Συνολικές δοκιμές:** `run_all_tests.php` **10/10 σουίτες, 258/258 PASS, 0 FAIL** (Phase 10: **41/41 PASS**). Κατάσταση νέων διορθώσεων: `PENDING INDEPENDENT RECHECK`.
