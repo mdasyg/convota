@@ -1,9 +1,15 @@
-# Convota — Τεκμηρίωση API (Machine-to-Machine & Mobile Apps)
-
-> **Έκδοση API:** `1.7.0`  
-> **Base URL (παραγωγή):** `https://arch.ece.uowm.gr/convota`  
-> **Base URL (τοπικά):** `http://10.100.8.102/convota`  
-> **Μορφή δεδομένων:** JSON (`UTF-8`), ώρες σε **24ωρη μορφή** (`UTC` / `HH:mm:ss`).
+<table border="0" cellpadding="6" cellspacing="0" width="100%">
+<tr>
+<td width="23%" align="left" valign="middle" style="border-bottom:1.5pt solid #1e3a8a;"><img src="images/convota_logo_guide.png" alt="Λογότυπο Convota" width="116" /></td>
+<td width="77%" valign="middle" style="border-bottom:1.5pt solid #1e3a8a;">
+<b style="font-size:14.5pt;color:#1e3a8a;">Convota — Τεκμηρίωση API (Machine-to-Machine &amp; Mobile Apps)</b><br/>
+<span style="font-size:9.5pt;"><b>Έκδοση API:</b> 1.8.1 · <b>Μορφή:</b> JSON (UTF-8), ώρες σε 24ωρη μορφή (UTC / HH:mm:ss)<br/>
+<b>Base URL (παραγωγή):</b> https://arch.ece.uowm.gr/convota · <b>Τοπικά:</b> http://10.100.8.102/convota<br/>
+<b>Δημιουργός:</b> Μηνάς Δασυγένης, Αν. Καθηγητής, Τμήμα Ηλεκτρολόγων Μηχανικών και Μηχανικών Υπολογιστών, Πανεπιστήμιο Δυτικής Μακεδονίας<br/>
+Εργαστήριο Ρομποτικής, Ενσωματωμένων και Ολοκληρωμένων Συστημάτων · http://arch.ece.uowm.gr</span>
+</td>
+</tr>
+</table>
 
 Η διεπαφή API επιτρέπει σε εφαρμογές κινητού (Android / iOS), desktop clients ή scripts αυτοματισμού (M2M) να συνδέονται, να βλέπουν συνεδριάσεις και απαρτία, να δηλώνουν παρουσία και να ψηφίζουν με ασφάλεια.
 

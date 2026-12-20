@@ -1,4 +1,15 @@
-# Convota — Member & Delegate User Guide
+<table border="0" cellpadding="6" cellspacing="0" width="100%">
+<tr>
+<td width="23%" align="left" valign="middle" style="border-bottom:1.5pt solid #1e3a8a;"><img src="images/convota_logo_guide.png" alt="Convota Logo" width="116" /></td>
+<td width="77%" valign="middle" style="border-bottom:1.5pt solid #1e3a8a;">
+<b style="font-size:15pt;color:#1e3a8a;">Convota — Member &amp; Delegate User Guide</b><br/>
+<span style="font-size:9.5pt;"><b>General Assembly Presence, Proxy Authorizations, Dynamic Quorum &amp; Voting System</b><br/>
+<b>Version:</b> 1.8.1 · <b>URL:</b> https://arch.ece.uowm.gr/convota/<br/>
+<b>Author:</b> Minas Dasygenis, Associate Professor, Dept. of Electrical &amp; Computer Engineering, University of Western Macedonia<br/>
+Laboratory of Robotics, Embedded and Integrated Systems (ROBIS) · http://arch.ece.uowm.gr</span>
+</td>
+</tr>
+</table>
 
 Welcome to the **Convota Member & Delegate User Guide**. This guide provides practical, step-by-step instructions for organization delegates, representatives, and members participating in General Assembly meetings, managing your delegation roster, designating attending voters, and securely casting ballots.
 

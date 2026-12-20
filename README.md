@@ -173,7 +173,7 @@ MAIL_DRIVER=log php tests/run_all_tests.php
 > **Test Credentials & Secrets:** Real passwords (`$CONVOTA_ADMIN_PASSWORD`, `$CONVOTA_MEMBER_PASSWORD`) and `$CONVOTA_APP_KEY` are never committed to Git; they live in `/projects/LLM.Minas.ToolsMethods/.secrets.env` (and git-ignored `config/config.local.php`). Approved test mailboxes: `adminconvota@email.vlsi.gr` (admin) and `convota@email.vlsi.gr` (president/members).
 
 ### Deployment (Subpath & Root Portability)
-Convota works seamlessly under either a subpath (`https://arch.ece.uowm.gr/convota/`) or a root domain (`http://localhost:8000/`). Use the included [`convota.conf`](convota.conf) snippet for frontend Nginx reverse proxies (propagating `X-Forwarded-Proto`, `X-Forwarded-Host`, and `X-Forwarded-Prefix: /convota`).
+Convota works seamlessly under either a subpath (`https://arch.ece.uowm.gr/convota/`) or a root domain (`http://localhost:8000/`). Use the included [`config/convota.conf`](config/convota.conf) snippet for frontend Nginx reverse proxies (propagating `X-Forwarded-Proto`, `X-Forwarded-Host`, and `X-Forwarded-Prefix: /convota`).
 
 ### Public Documentation
 - Members Guide (Greek): [`documentation/ODIGOS_MELON_EL.md`](documentation/ODIGOS_MELON_EL.md) · [`documentation/ODIGOS_MELON_EL.pdf`](documentation/ODIGOS_MELON_EL.pdf)

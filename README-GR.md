@@ -170,16 +170,16 @@ php -S 0.0.0.0:8000 -t public/
 2. **Λειτουργία Ρίζας / Υποτομέα** (π.χ. `http://convota.domain.com/` ή `http://localhost:8000/`):
    - Λειτουργεί απρόσκοπτα στη ρίζα εγγράφων με κενή βασική διαδρομή (`""`).
 
-### Ρύθμιση Frontend Nginx Reverse Proxy (`convota.conf`)
+### Ρύθμιση Frontend Nginx Reverse Proxy (`config/convota.conf`)
 
-Για δημόσια διάθεση πίσω από εμπρόσθιο reverse proxy Nginx, χρησιμοποιήστε το παρεχόμενο αρχείο [`convota.conf`](file:///projects/convota/convota.conf):
+Για δημόσια διάθεση πίσω από εμπρόσθιο reverse proxy Nginx, χρησιμοποιήστε το παρεχόμενο αρχείο [`config/convota.conf`](config/convota.conf):
 
 ```bash
 # Αντιγραφή στον κατάλογο τοποθεσιών του frontend Nginx:
 # FreeBSD:
-cp convota.conf /usr/local/etc/nginx/locations/convota.conf
+cp config/convota.conf /usr/local/etc/nginx/locations/convota.conf
 # Linux:
-cp convota.conf /etc/nginx/locations/convota.conf
+cp config/convota.conf /etc/nginx/locations/convota.conf
 
 # Έλεγχος σύνταξης και επαναφόρτωση Nginx:
 nginx -t && nginx -s reload
@@ -226,14 +226,14 @@ php /projects/convota/tests/run_all_tests.php
 ├── README-GR.md               <-- Επισκόπηση έργου και γρήγορη εκκίνηση (Ελληνικά)
 ├── SPECIFICATIONS.md          <-- Πλήρεις τεχνικές προδιαγραφές και προδιαγραφές ασφαλείας
 ├── AGENTS.md                  <-- Κανόνες αυτόνομων πρακτόρων & πρωτόκολλα δοκιμών
-├── convota.conf               <-- Ρύθμιση παραμέτρων frontend reverse proxy Nginx
 ├── docs/                      <-- Διαγράμματα αρχιτεκτονικής και γραφικά στοιχεία
 │   └── images/                <-- Διανυσματική έκθεση διεπαφών (SVG showcase gallery)
 ├── documentation/             <-- Αναλυτικά εγχειρίδια χρήσης και διαχείρισης
 │   ├── ADMINISTRATOR_GUIDE.md <-- Αναλυτικός οδηγός διαχειριστών συστήματος & προεδρείου
 │   └── MEMBER_GUIDE.md        <-- Οδηγός βήμα-προς-βήμα για εκπροσώπους και ψηφοφόρους
 ├── config/
-│   └── config.php             <-- Σταθερές εφαρμογής, ρυθμίσεις ηλεκτρονικού ταχυδρομείου & ασφάλειας
+│   ├── config.php             <-- Σταθερές εφαρμογής, ρυθμίσεις ηλεκτρονικού ταχυδρομείου & ασφάλειας
+│   └── convota.conf           <-- Ρύθμιση παραμέτρων frontend reverse proxy Nginx
 ├── data/
 │   ├── .htaccess              <-- Αποκλεισμός άμεσης πρόσβασης από τον ιστό
 │   ├── convota.sqlite         <-- Βάση δεδομένων SQLite παραγωγής (WAL mode)

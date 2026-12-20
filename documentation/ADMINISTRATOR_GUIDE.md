@@ -1,4 +1,15 @@
-# Convota — Administrator & Presidium Guide
+<table border="0" cellpadding="6" cellspacing="0" width="100%">
+<tr>
+<td width="23%" align="left" valign="middle" style="border-bottom:1.5pt solid #1e3a8a;"><img src="images/convota_logo_guide.png" alt="Convota Logo" width="116" /></td>
+<td width="77%" valign="middle" style="border-bottom:1.5pt solid #1e3a8a;">
+<b style="font-size:15pt;color:#1e3a8a;">Convota — Administrator &amp; Presidium Guide</b><br/>
+<span style="font-size:9.5pt;"><b>General Assembly Presence, Proxy Authorizations, Dynamic Quorum &amp; Voting System</b><br/>
+<b>Version:</b> 1.8.1 · <b>URL:</b> https://arch.ece.uowm.gr/convota/<br/>
+<b>Author:</b> Minas Dasygenis, Associate Professor, Dept. of Electrical &amp; Computer Engineering, University of Western Macedonia<br/>
+Laboratory of Robotics, Embedded and Integrated Systems (ROBIS) · http://arch.ece.uowm.gr</span>
+</td>
+</tr>
+</table>
 
 Welcome to the **Convota Administrator & Presidium Guide**. This guide provides complete documentation for managing a Convota installation, administering member organizations, conducting General Assembly meetings, monitoring real-time dynamic quorum, overseeing cryptographic voting sessions, and maintaining the tamper-evident audit trail.
 
@@ -242,4 +253,4 @@ In the `/convota/audit` log, outbound email operations display explicit status b
   ```bash
   sqlite3 /projects/convota/data/convota.sqlite ".backup /backup/convota_$(date +%Y%m%d).sqlite"
   ```
-* **Nginx Configuration:** The modular reverse proxy configuration is located at `convota.conf` and can be placed in `/etc/nginx/locations/` or `/usr/local/etc/nginx/locations/`.
+* **Nginx Configuration:** The modular reverse proxy configuration is located at `config/convota.conf` and can be placed in `/etc/nginx/locations/` or `/usr/local/etc/nginx/locations/`.

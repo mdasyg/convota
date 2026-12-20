@@ -11,7 +11,7 @@
 - **Stack:** PHP `8.4.28` (no Node/npm), SQLite (WAL mode, `data/convota.sqlite`), vanilla JS, responsive CSS (`UI.Layout.Quality.md` B1–B20).
 - **Hosting Mode:** `local-live` on `10.100.8.102` (`agent02`), symlink `/var/www/convota -> /projects/convota/public`, prefix mapped in `/etc/nginx/conf.d/prefix_map.conf`.
   - Local URL: `http://10.100.8.102/convota/`
-  - Public URL: `https://arch.ece.uowm.gr/convota/` (HTTPS front proxy, `convota.conf`)
+  - Public URL: `https://arch.ece.uowm.gr/convota/` (HTTPS front proxy, `config/convota.conf`)
 - **Secrets (names only — values live in `/projects/LLM.Minas.ToolsMethods/.secrets.env`, mode 600):**
   - `CONVOTA_APP_KEY` (also synced to git-ignored `config/config.local.php`, mode `640 root:www-data` for PHP-FPM HMAC verification)
   - `CONVOTA_ADMIN_USER`, `CONVOTA_ADMIN_PASSWORD`
@@ -97,7 +97,7 @@ N/A — Tier 2 (single unified PHP web application).
 ## 7. Current State, Active Priorities & Known Risks
 - **Working:** Full meeting/presence/quorum lifecycle, secret & open voting with SHA-256 receipts, CSV import/export with HMAC verification, tamper-evident audit trail, **Proxy Authorizations (`/proxies`)**, **Remember Me (`CONVOTA_REMEMBER`)**, **M2M/Mobile REST API (`/api/*` + `/docs/API_M2M.md`)**, **CLI DB reset (`scripts/init_db.php`)**, **100% Greek plain-language UI** across all screens (`.table--stack` at `900px`), **public Greek PDF/MD user guides** with embedded real screenshots (`/docs/ODIGOS_MELON_EL.pdf`, `/docs/ODIGOS_DIACHEIRISTON_EL.pdf`), live HTTPS at `https://arch.ece.uowm.gr/convota/`.
 - **Known minor items:**
-  1. Public `https://arch.ece.uowm.gr/convota/` emits single `X-Frame-Options: DENY` and `X-XSS-Protection: 0`, and duplicate `Strict-Transport-Security` (vhost `/home/webdevel/staging/config/nginx/arch.ece.uowm.gr:227` + backend `SecurityHeaders.php:48`). Fix: add `proxy_hide_header Strict-Transport-Security;` inside `/usr/local/etc/nginx/locations/convota.conf` on FreeBSD frontend and reload nginx.
+  1. ~~Duplicate `Strict-Transport-Security` header~~ — **Verified FIXED** (2026-12-20): live `https://arch.ece.uowm.gr/convota/{,login,api/me,docs/API_M2M.md,docs/ODIGOS_MELON_EL.pdf}` emits every security header (`Strict-Transport-Security`, `X-Frame-Options: DENY`, `X-XSS-Protection: 0`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`, `Content-Security-Policy`) strictly once. Duplicate root `convota.conf` removed; single source of truth is `config/convota.conf`.
   2. Pre-`1.8.1` historical lines in live `data/mail.log` will be truncated automatically on `php scripts/init_db.php --confirm` (or rotate manually before production use).
   3. Accepted `ui_audit` warns: navbar `Έξοδος` `BUTTON_WRAP` heuristic (`77 px`), `ROW_GAP` on `/organizations` header checkbox group, `TARGET_44` on native `13×13` checkbox input inside full-height `<label>`.
   4. Rotate the live admin password before production deployment (tracked in `.secrets.env`).

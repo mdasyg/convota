@@ -9,15 +9,16 @@ use Convota\Security\Csrf;
     <meta name="csrf-token" content="<?= htmlspecialchars(Csrf::getToken(), ENT_QUOTES, 'UTF-8') ?>">
     <meta name="base-url" content="<?= htmlspecialchars(url('/'), ENT_QUOTES, 'UTF-8') ?>">
     <title><?= isset($title) ? htmlspecialchars($title) . ' — ' : '' ?>Είσοδος στο Convota</title>
-    <link rel="icon" type="image/svg+xml" href="<?= url('/favicon.svg') ?>">
-    <link rel="icon" type="image/x-icon" href="<?= url('/favicon.ico') ?>">
-    <link rel="apple-touch-icon" href="<?= url('/apple-touch-icon.png') ?>">
+    <link rel="icon" type="image/svg+xml" href="<?= url('/favicon.svg') ?>?v=2">
+    <link rel="icon" type="image/png" sizes="32x32" href="<?= url('/favicon.png') ?>?v=2">
+    <link rel="icon" type="image/x-icon" href="<?= url('/favicon.ico') ?>?v=2">
+    <link rel="apple-touch-icon" sizes="180x180" href="<?= url('/apple-touch-icon.png') ?>?v=2">
     <link rel="stylesheet" href="<?= url('/assets/css/app.css') ?>">
 </head>
 <body class="auth-page">
     <main class="auth-card">
         <div class="auth-header">
-            <span aria-hidden="true" style="font-size: 2.25rem;">🗳️</span>
+            <img src="<?= url('/assets/images/convota-logo.svg') ?>?v=2" alt="Λογότυπο Convota" width="72" height="72" class="brand-logo brand-logo--auth">
             <h1>Convota</h1>
             <p>Γενική Συνέλευση — Παρουσίες, Εξουσιοδοτήσεις &amp; Ψηφοφορίες</p>
         </div>
@@ -42,7 +43,7 @@ use Convota\Security\Csrf;
         <div class="convota-modal-content">
             <div class="convota-modal-header">
                 <div class="cluster">
-                    <span aria-hidden="true" style="font-size: 1.85rem;">🗳️</span>
+                    <img src="<?= url('/assets/images/convota-logo.svg') ?>?v=2" alt="Λογότυπο Convota" width="48" height="48" class="brand-logo brand-logo--modal">
                     <div>
                         <h2 id="convota-about-title" style="font-size: 1.25rem; font-weight: 800; color: var(--primary);">Convota</h2>
                         <p style="font-size: 0.85rem; color: var(--text-muted);">Ψηφίζουμε μαζί — Πλατφόρμα Γενικής Συνέλευσης</p>
