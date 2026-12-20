@@ -510,17 +510,50 @@ try {
         && $sendAttempts === $attemptsAfterFirst
     );
 
-    // [A06.1] Recipient wording matches VotingService::notifyProxyGrantor() (all active members of grantor org)
+    // [A06.1] Participation-only disclosure wording matches VotingService::notifyProxyGrantor() & MailerService policy
     $proxiesViewSrc = (string)file_get_contents(__DIR__ . '/../src/Views/proxies/index.php');
     $ballotViewSrc = (string)file_get_contents(__DIR__ . '/../src/Views/proposals/ballot.php');
+    $confirmViewSrc = (string)file_get_contents(__DIR__ . '/../src/Views/proposals/vote_confirmation.php');
     $guideSrc = (string)file_get_contents(__DIR__ . '/../documentation/ODIGOS_MELON_EL.md');
+    $adminGuideSrc = (string)file_get_contents(__DIR__ . '/../documentation/ODIGOS_DIACHEIRISTON_EL.md');
     assertP10(
-        "[A06.1] Proxy disclosure wording consistently states all active members of grantor org",
+        "[A06.1] Proxy disclosure wording consistently states participation-only (never vote choice) to all active members",
         str_contains($proxiesViewSrc, 'όλα τα ενεργά μέλη του εξουσιοδοτούντος φορέα')
-        && !str_contains($proxiesViewSrc, 'το αρχικό μέλος/φορέας')
-        && !str_contains($proxiesViewSrc, 'το αρχικό μέλος λαμβάνει email')
-        && str_contains($ballotViewSrc, 'όλα τα ενεργά μέλη του εξουσιοδοτούντος φορέα')
-        && str_contains($guideSrc, 'όλα τα ενεργά μέλη του εξουσιοδοτούντος φορέα')
+        && !str_contains($proxiesViewSrc, 'τι ακριβώς ψήφισε')
+        && !str_contains($proxiesViewSrc, 'ποια επιλογή καταχωρήσατε')
+        && !str_contains($ballotViewSrc, 'ποια επιλογή δώσατε')
+        && !str_contains($ballotViewSrc, 'με την επιλογή που ψηφίσατε')
+        && str_contains($confirmViewSrc, 'επιβεβαίωσης συμμετοχής (χωρίς την επιλογή ψήφου)')
+        && str_contains($guideSrc, 'επιβεβαίωσης συμμετοχής')
+        && !str_contains($guideSrc, 'τι ακριβώς ψήφισε')
+        && str_contains($adminGuideSrc, 'επιβεβαίωσης συμμετοχής μόνο')
+    );
+
+    // [A10.1] Independent ballot-blind resend of proxy participation confirmation (zero vote/participation mutation, zero choice leak)
+    $resendMailer = new MailerService([
+        'driver' => 'log',
+        'from_address' => 'no-reply@email.vlsi.gr',
+        'from_name' => 'Convota Resend Test',
+        'log_file' => $testMailLog,
+    ], $audit);
+    $resendMailer->enableCapture(true);
+    $resendVotingSvc = new VotingService($db, $audit, $resendMailer);
+    $vpBefore = (int)$db->fetchColumn("SELECT COUNT(*) FROM vote_participation WHERE proposal_id = ?", [$propPostFail]);
+    $abBefore = (int)$db->fetchColumn("SELECT COUNT(*) FROM anonymous_ballots WHERE proposal_id = ?", [$propPostFail]);
+    $resentOk = $resendVotingSvc->resendProxyParticipationAlert($propPostFail, (int)$uowm['id'], (int)$admin['id']);
+    $vpAfter = (int)$db->fetchColumn("SELECT COUNT(*) FROM vote_participation WHERE proposal_id = ?", [$propPostFail]);
+    $abAfter = (int)$db->fetchColumn("SELECT COUNT(*) FROM anonymous_ballots WHERE proposal_id = ?", [$propPostFail]);
+    $resentMsgs = $resendMailer->getCapturedMessages();
+    $resentBody = (string)($resentMsgs[0]['body'] ?? '');
+    $chosenFailOptText = (string)$optsPostFail[0]['option_text'];
+    assertP10(
+        "[A10.1] Independent resendProxyParticipationAlert succeeds without altering ballots/participation or leaking choice",
+        $resentOk === true
+        && count($resentMsgs) === 1
+        && $vpAfter === $vpBefore && $abAfter === $abBefore
+        && str_contains($resentBody, 'καταχωρήθηκε η συμμετοχή')
+        && !str_contains($resentBody, 'Επιλογή που καταχωρήθηκε')
+        && !str_contains($resentBody, $chosenFailOptText)
     );
 
     // Audit chain intact across all operations

@@ -243,7 +243,7 @@ Convota is built with defense-in-depth principles.
 In the `/convota/audit` log, outbound email operations display explicit status badges:
 * **`✉️ email send : SUCCESS`** (Green): Delivery accepted by Postfix/MTA.
 * **`⚠️ email send : FAILED`** (Red): Outbound delivery error, displaying the exact diagnostic reason (e.g., malformed address, MTA rejection) directly in the audit trail.
-* Outbound emails are also mirrored with full headers in [`data/mail.log`](file:///projects/convota/data/mail.log).
+* Outbound email events are recorded in [`data/mail.log`](file:///projects/convota/data/mail.log) (mode `0600`) as minimized JSONL metadata only (`timestamp`, `correlation_id`, `event_type`, `status`, `driver`, `recipient`, redacted `reason`) — zero body, zero subject free-text, and zero vote choice. When a proxy votes, all active members of the authorizing organization receive a **participation-only confirmation email** (never the vote choice).
 
 ---
 

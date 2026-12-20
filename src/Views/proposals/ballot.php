@@ -47,12 +47,12 @@ $incomingProxies = !empty($effectiveWeight['incoming_proxies']) ? $effectiveWeig
                         <?= htmlspecialchars((string)$ownWeight) ?> (δική σας)
                         + <?= htmlspecialchars((string)$proxyWeight) ?> (εξουσιοδότηση από: <strong><?= htmlspecialchars(implode(', ', array_column($incomingProxies, 'grantor_org_name'))) ?></strong>).
                     </p>
-                    <p style="font-size: 0.88rem;">Μετά την υποβολή, όλα τα ενεργά μέλη των φορέων που σάς εξουσιοδότησαν θα ενημερωθούν αυτόματα με email ότι ψηφίσατε και ποια επιλογή δώσατε.</p>
+                    <p style="font-size: 0.88rem;">Μετά την υποβολή, όλα τα ενεργά μέλη των φορέων που σάς εξουσιοδότησαν θα λάβουν αυτόματα email επιβεβαίωσης συμμετοχής (<strong>χωρίς</strong> να αποστέλλεται η επιλογή ψήφου).</p>
                 </div>
             <?php elseif (!empty($isExternalProxy)): ?>
                 <div class="help-box">
                     <strong>Ψηφίζετε με εξουσιοδότηση</strong>
-                    <p>Μετά την υποβολή, όλα τα ενεργά μέλη του εξουσιοδοτούντος φορέα «<?= htmlspecialchars($org['name']) ?>» θα λάβουν email επιβεβαίωσης με την επιλογή που ψηφίσατε.</p>
+                    <p>Μετά την υποβολή, όλα τα ενεργά μέλη του εξουσιοδοτούντος φορέα «<?= htmlspecialchars($org['name']) ?>» θα λάβουν email επιβεβαίωσης συμμετοχής (<strong>χωρίς</strong> να αποστέλλεται η επιλογή ψήφου).</p>
                 </div>
             <?php endif; ?>
         </div>
@@ -105,7 +105,7 @@ $incomingProxies = !empty($effectiveWeight['incoming_proxies']) ? $effectiveWeig
                     <p class="form-text">
                         Πατήστε μία από τις παρακάτω επιλογές και στη συνέχεια «Υποβολή Ψήφου».
                         <?php if ($proposal['is_secret']): ?>
-                            Η ψηφοφορία είναι <strong>μυστική</strong> — η επιλογή σας δεν συνδέεται με το όνομά σας στον πίνακα ψήφων<?php if (!empty($incomingProxies) || !empty($isExternalProxy)): ?> (για ψήφους με εξουσιοδότηση, η επιλογή γνωστοποιείται μέσω email σε όλα τα ενεργά μέλη του εξουσιοδοτούντος φορέα)<?php endif; ?>.
+                            Η ψηφοφορία είναι <strong>μυστική</strong> — η επιλογή σας δεν συνδέεται με το όνομά σας στον πίνακα ψήφων<?php if (!empty($incomingProxies) || !empty($isExternalProxy)): ?> και δεν αποστέλλεται σε κανένα email (στέλνεται μόνο επιβεβαίωση συμμετοχής)<?php endif; ?>.
                         <?php else: ?>
                             Η ψηφοφορία είναι <strong>ονομαστική</strong> — η επιλογή σας φαίνεται στα πρακτικά μετά τη λήξη.
                         <?php endif; ?>

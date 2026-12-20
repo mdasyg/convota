@@ -252,7 +252,7 @@ class VotingService
             // 9. Intra-organization Member Notification for voter's own organization
             $this->notifyOrganizationMembers($organizationId, $org['name'], $proposal['title'], $voterFullName);
 
-            // 10. Mandatory Proxy Grantor Notifications (includes WHAT choice was cast!)
+            // 10. Mandatory Proxy Grantor Participation Confirmations (A06.1: participation ONLY, never vote choice)
             $timestamp = gmdate('Y-m-d H:i:s');
             foreach ($proxiedOrgsRecorded as $proxy) {
                 $this->notifyProxyGrantor(
@@ -262,7 +262,6 @@ class VotingService
                     $voterFullName,
                     (string)$org['name'],
                     (string)$proposal['title'],
-                    (string)$option['option_text'],
                     $timestamp,
                     (bool)$proposal['is_secret'],
                     $userId
@@ -414,7 +413,6 @@ class VotingService
                 $proxyHolderName,
                 'Εξωτερικός Εξουσιοδοτημένος',
                 (string)$proposal['title'],
-                (string)$option['option_text'],
                 $timestamp,
                 (bool)$proposal['is_secret'],
                 null
@@ -456,7 +454,8 @@ class VotingService
     }
 
     /**
-     * Notify original grantor member(s) that their proxy voted and WHAT choice was cast
+     * Notify original grantor organization's active member(s) that their proxy participated.
+     * By policy (A06.1), this notification confirms participation ONLY — NEVER the vote choice.
      */
     private function notifyProxyGrantor(
         int $grantorOrgId,
@@ -465,11 +464,10 @@ class VotingService
         string $proxyHolderName,
         string $proxyHolderOrgName,
         string $proposalTitle,
-        string $chosenOptionText,
         string $timestamp,
         bool $isSecret,
         ?int $actorUserId
-    ): void {
+    ): bool {
         $emails = [];
         if ($grantorUserId) {
             $gu = $this->db->fetch("SELECT email FROM users WHERE id = ? AND is_active = 1", [$grantorUserId]);
@@ -486,19 +484,66 @@ class VotingService
         $emails = array_values(array_unique($emails));
 
         if (!empty($emails)) {
-            $this->mailer->sendProxyVoteCastAlert(
+            return $this->mailer->sendProxyVoteCastAlert(
                 $emails,
                 $grantorOrgName,
                 $proxyHolderName,
                 $proxyHolderOrgName,
                 $proposalTitle,
-                $chosenOptionText,
                 $timestamp,
                 $isSecret,
                 $actorUserId,
                 $grantorOrgId
             );
         }
+        return true;
+    }
+
+    /**
+     * Independently resend a proxy participation confirmation email without touching any ballot table.
+     * Safe under A06.1 & A09.1 because participation confirmations never contain the vote choice (A10.1).
+     */
+    public function resendProxyParticipationAlert(int $proposalId, int $grantorOrgId, ?int $actorUserId = null): bool
+    {
+        $row = $this->db->fetch("
+            SELECT vp.voter_name_snapshot, vp.voted_at, vp.proxy_authorization_id,
+                   p.title AS proposal_title, p.is_secret,
+                   o.name AS grantor_org_name,
+                   pa.grantor_user_id, pa.proxy_type, pa.proxy_name,
+                   pu.name AS proxy_user_name, po.name AS proxy_org_name
+            FROM vote_participation vp
+            JOIN proposals p ON p.id = vp.proposal_id
+            JOIN organizations o ON o.id = vp.organization_id
+            LEFT JOIN proxy_authorizations pa ON pa.id = vp.proxy_authorization_id
+            LEFT JOIN users pu ON pu.id = pa.proxy_user_id
+            LEFT JOIN organizations po ON po.id = pu.organization_id
+            WHERE vp.proposal_id = ? AND vp.organization_id = ? AND vp.via_proxy = 1
+            LIMIT 1
+        ", [$proposalId, $grantorOrgId]);
+
+        if (!$row) {
+            throw new RuntimeException("No recorded proxy participation found for this proposal and organization.");
+        }
+
+        $isExternal = (($row['proxy_type'] ?? '') === 'external_email');
+        $holderName = $isExternal
+            ? (string)($row['proxy_name'] ?: $row['voter_name_snapshot'])
+            : (string)($row['proxy_user_name'] ?: $row['voter_name_snapshot']);
+        $holderOrgName = $isExternal
+            ? 'Εξωτερικός Εξουσιοδοτημένος'
+            : (string)($row['proxy_org_name'] ?? '');
+
+        return $this->notifyProxyGrantor(
+            $grantorOrgId,
+            !empty($row['grantor_user_id']) ? (int)$row['grantor_user_id'] : null,
+            (string)$row['grantor_org_name'],
+            $holderName,
+            $holderOrgName,
+            (string)$row['proposal_title'],
+            (string)$row['voted_at'],
+            (bool)$row['is_secret'],
+            $actorUserId
+        );
     }
 
     /**

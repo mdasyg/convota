@@ -90,7 +90,7 @@
   - Ορισμός από **μέλος**, **Πρόεδρο** (π.χ. από ενυπόγραφο email) ή **Διαχειριστή / Γραμματέα**.
   - Ισχύς για **μία συνεδρίαση** ή για **χρονικό διάστημα** (π.χ. `01/01/2026`–`31/12/2026`).
   - **Άθροιση ψήφων:** η ψήφος του εξουσιοδοτημένου αθροίζει τη δική του + όλες τις ενεργές εξουσιοδοτήσεις.
-  - **Άμεση ενημέρωση με email:** όταν ψηφίζει κάποιος με εξουσιοδότηση, το αρχικό μέλος λαμβάνει email που αναφέρει **ότι ψήφισε και τι ακριβώς ψήφισε**.
+  - **Άμεση ενημέρωση με email (μόνο συμμετοχή):** όταν ψηφίζει κάποιος με εξουσιοδότηση, όλα τα ενεργά μέλη του εξουσιοδοτούντος φορέα λαμβάνουν email **επιβεβαίωσης συμμετοχής μόνο** — **ποτέ** την επιλογή ψήφου.
   - **Ανάκληση:** οποιοδήποτε μέλος/πρόεδρος/διαχειριστής μπορεί να αποσύρει ενεργή εξουσιοδότηση.
 - **Μυστικές & Ονομαστικές Ψηφοφορίες:** `anonymous_ballots` χωρίς κανένα FK προς χρήστη/φορέα, SHA-256 απόδειξη ψήφου, idempotent API, σφραγισμένα αποτελέσματα μέχρι τη λήξη, λειτουργία projector.
 - **Ασφάλεια & Remember Me:** `CONVOTA_REMEMBER` split-token cookie (30 ημέρες, SHA-256, rotation, πλήρης διαγραφή στο `/logout`), Argon2id, CSP nonces, CSRF, rate limiting, αλυσίδα ελέγχου SHA-256 (`audit_logs`).
@@ -145,7 +145,7 @@ Designed for universities, academic senates, research consortia, associations, c
   - Settable by **members**, the **President** (e.g., from a signed email), or the **Administrator / Secretary**.
   - Scoped to either a **single meeting** or a **date range** (e.g. `2026-01-01` to `2026-12-31`).
   - **Vote weight aggregation:** proxy holder's vote automatically adds all active incoming proxy weights (`own + proxies`).
-  - **Immediate grantor email notification:** whenever a proxy votes, the original grantor receives an email confirming **that** and **what option** was cast.
+  - **Immediate grantor participation confirmation:** whenever a proxy votes, all active members of the authorizing organization receive an email confirming **participation only** — the vote choice is **never** sent by email.
   - Revocable at any time; prevents duplicates, circular pairs (`A <-> B`), and direct voting while an outgoing proxy is active.
 - **Dual-Mode Voting Engine:**
   - **Secret Decoupled Ballot:** `anonymous_ballots` contains zero foreign keys to voters or organizations; voters receive SHA-256 receipts for independent verification.

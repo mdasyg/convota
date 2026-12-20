@@ -520,8 +520,8 @@ class MailerService
     }
 
     /**
-     * Notify the grantor member(s) immediately when their proxy casts a vote,
-     * explicitly including WHAT option was voted on their behalf.
+     * Notify the grantor organization's active member(s) immediately when their proxy casts a vote.
+     * By policy (A06.1), this email confirms participation ONLY — it NEVER includes the vote choice.
      */
     public function sendProxyVoteCastAlert(
         array $grantorEmails,
@@ -529,7 +529,6 @@ class MailerService
         string $proxyHolderName,
         string $proxyHolderOrgName,
         string $proposalTitle,
-        string $chosenOptionText,
         string $timestamp,
         bool $isSecret = false,
         ?int $actorUserId = null,
@@ -543,20 +542,23 @@ class MailerService
 
         $proposalsUrl = $this->buildFullUrl('/proposals', $baseUrl);
         $ballotType = $isSecret ? 'Μυστική ψηφοφορία' : 'Ονομαστική ψηφοφορία';
+        $privacyNote = $isSecret
+            ? 'Η επιλογή ψήφου δεν περιλαμβάνεται στο παρόν μήνυμα — το email αυτό επιβεβαιώνει αποκλειστικά τη συμμετοχή του φορέα σας και η μυστικότητα της ψηφοφορίας διατηρείται πλήρως.'
+            : 'Η επιλογή ψήφου δεν περιλαμβάνεται στο παρόν μήνυμα — το email αυτό επιβεβαιώνει αποκλειστικά τη συμμετοχή του φορέα σας. Σε ονομαστικές ψηφοφορίες, τα αναλυτικά πρακτικά δημοσιεύονται μετά τη λήξη.';
         $holderLabel = $proxyHolderOrgName !== ''
             ? "{$proxyHolderName} ({$proxyHolderOrgName})"
             : $proxyHolderName;
 
-        $subject = "[Ψήφος με Εξουσιοδότηση] Ψήφισε ο/η {$proxyHolderName} για {$grantorOrgName}";
+        $subject = "[Επιβεβαίωση Συμμετοχής με Εξουσιοδότηση] Ψήφισε ο/η {$proxyHolderName} για {$grantorOrgName}";
         $body = "Αγαπητό μέλος του φορέα «{$grantorOrgName}»,\n\n"
-              . "Σας ενημερώνουμε ότι ασκήθηκε το δικαίωμα ψήφου του φορέα σας μέσω της ενεργής εξουσιοδότησης που είχατε παράσχει.\n\n"
+              . "Σας ενημερώνουμε ότι καταχωρήθηκε η συμμετοχή του φορέα σας στην παρακάτω ψηφοφορία μέσω της ενεργής εξουσιοδότησης που είχατε παράσχει.\n\n"
               . "Θέμα ψηφοφορίας: {$proposalTitle}\n"
               . "Είδος ψηφοφορίας: {$ballotType}\n"
               . "Εξουσιοδοτημένος εκπρόσωπος που ψήφισε: {$holderLabel}\n"
-              . "Επιλογή που καταχωρήθηκε: {$chosenOptionText}\n"
               . "Ημερομηνία και ώρα (24ωρη): {$timestamp} UTC\n\n"
+              . "{$privacyNote}\n\n"
               . "Προβολή ψηφοφοριών:\n{$proposalsUrl}\n\n"
-              . "Αυτή η ενημέρωση αποστέλλεται αποκλειστικά σε εσάς για λόγους διαφάνειας και ελέγχου της εξουσιοδότησής σας.\n\n"
+              . "Αυτή η ενημέρωση αποστέλλεται σε όλα τα ενεργά μέλη του εξουσιοδοτούντος φορέα για λόγους διαφάνειας.\n\n"
               . "Με εκτίμηση,\nConvota — Σύστημα Γενικής Συνέλευσης";
 
         return $this->send($recipients, $subject, $body, 'proxy_vote_cast_alert', $actorUserId, $orgId);

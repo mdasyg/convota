@@ -8,7 +8,7 @@ declare(strict_types=1);
  * 2. Multiple incoming proxies aggregating weight (own + proxy1 + proxy2)
  * 3. Secret ballot stores single combined anonymous ballot with total weight & zero identity FK
  * 4. Open ballot records per-org breakdown with total weight matching
- * 5. Grantor receives immediate email notification stating THAT and WHAT option was voted
+ * 5. Grantor organization's active members receive immediate participation-only email (NEVER vote choice, A06.1)
  * 6. Outgoing proxy blocks direct voting by grantor until revoked
  * 7. Revocation disables proxy and allows grantor to vote directly
  * 8. External email proxy creation, CSPRNG token authentication, voting & grantor notification
@@ -190,23 +190,23 @@ try {
     $partCount = (int)$db->fetchColumn("SELECT COUNT(*) FROM vote_participation WHERE proposal_id = ?", [$secretPropId]);
     assertProxy("vote_participation locks all 3 represented organizations", $partCount === 3);
 
-    // 9. Grantor email notification (checked in-memory) contains THAT they voted AND WHAT choice was cast,
-    // while persistent mail.log strictly excludes email bodies and choices (OWASP A09.1)
+    // 9. Grantor participation confirmation (checked in-memory) confirms PARTICIPATION ONLY and NEVER includes vote choice (A06.1),
+    // while persistent mail.log strictly excludes email bodies (OWASP A09.1)
     $capturedMessages = $mailer->getCapturedMessages();
     $foundProxyAlert = false;
-    $foundProxyChoice = false;
+    $leakedProxyChoice = false;
     foreach ($capturedMessages as $msg) {
-        if (str_contains((string)$msg['subject'], '[Ψήφος με Εξουσιοδότηση]')) {
+        if (str_contains((string)$msg['subject'], '[Επιβεβαίωση Συμμετοχής με Εξουσιοδότηση]')) {
             $foundProxyAlert = true;
-            if (str_contains((string)$msg['body'], "Επιλογή που καταχωρήθηκε: {$sYesText}")) {
-                $foundProxyChoice = true;
+            if (str_contains((string)$msg['body'], 'Επιλογή που καταχωρήθηκε:') || str_contains((string)$msg['body'], $sYesText)) {
+                $leakedProxyChoice = true;
             }
         }
     }
-    assertProxy("Grantor received proxy vote email notification (in-memory capture)", $foundProxyAlert);
-    assertProxy("Grantor email explicitly states WHAT option was voted (in-memory capture)", $foundProxyChoice);
+    assertProxy("Grantor received proxy participation-only email notification (in-memory capture)", $foundProxyAlert);
+    assertProxy("Grantor email strictly excludes vote choice text (A06.1)", !$leakedProxyChoice);
     $mailContents = (string)file_get_contents($testMailLog);
-    assertProxy("Persistent mail.log does NOT store proxy vote choice or body", !str_contains($mailContents, 'Επιλογή που καταχωρήθηκε') && !str_contains($mailContents, '[Ψήφος με Εξουσιοδότηση]') && str_contains($mailContents, '"event_type":"proxy_vote_cast_alert"'));
+    assertProxy("Persistent mail.log does NOT store proxy vote choice or body", !str_contains($mailContents, 'Επιλογή που καταχωρήθηκε') && !str_contains($mailContents, '[Επιβεβαίωση Συμμετοχής με Εξουσιοδότηση]') && str_contains($mailContents, '"event_type":"proxy_vote_cast_alert"'));
 
     // 10. Verify OPEN ballot records per-org breakdown summing to 4.0
     $openPropId = $proposalModel->create([
@@ -267,16 +267,19 @@ try {
     $extVote = $votingService->castExternalProxyVote($extPropId, $pxExt['id'], $eAbstainId, 'ext_nonce_1');
     assertProxy("External email proxy casts vote for UOWM", $extVote['success'] && $extVote['total_weight'] === 1.0);
 
-    $foundExtChoice = false;
+    $foundExtParticipation = false;
+    $leakedExtChoice = false;
     foreach ($mailer->getCapturedMessages() as $msg) {
-        if (str_contains((string)$msg['body'], "Επιλογή που καταχωρήθηκε: {$eAbstainText}")) {
-            $foundExtChoice = true;
-            break;
+        if (str_contains((string)$msg['subject'], '[Επιβεβαίωση Συμμετοχής με Εξουσιοδότηση]') && str_contains((string)$msg['body'], 'External Email Proxy Proposal')) {
+            $foundExtParticipation = true;
+            if (str_contains((string)$msg['body'], 'Επιλογή που καταχωρήθηκε:') || str_contains((string)$msg['body'], $eAbstainText)) {
+                $leakedExtChoice = true;
+            }
         }
     }
-    assertProxy("Grantor notified of external email proxy choice (in-memory capture)", $foundExtChoice);
+    assertProxy("Grantor notified of external email proxy participation without vote choice (A06.1)", $foundExtParticipation && !$leakedExtChoice);
     $mailFinal = (string)file_get_contents($testMailLog);
-    assertProxy("Persistent mail.log excludes external proxy choice text", !str_contains($mailFinal, "Επιλογή που καταχωρήθηκε: {$eAbstainText}"));
+    assertProxy("Persistent mail.log excludes external proxy choice text", !str_contains($mailFinal, 'Επιλογή που καταχωρήθηκε') && !str_contains($mailFinal, $eAbstainText));
 
     // Audit chain integrity check
     assertProxy("Audit log SHA-256 chain remains intact", $audit->verifyChain() === true);

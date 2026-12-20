@@ -121,7 +121,7 @@ Receipt Hash: 7b83f064c1209b55f6e80b2a927a4e69b22a07c91e1d09e7c35f2998a44b1c82
 * Click **Copy Receipt Hash** and save it for your records.
 
 ### 5.4 Intra-Organization Vote Confirmation Email
-The moment a ballot is submitted for your organization, Convota automatically dispatches an immediate email notification to **all registered members of your delegation**:
+The moment a ballot is submitted for your organization (directly or via proxy), Convota automatically dispatches an immediate **participation-only confirmation email** to **all active members of your delegation** (and to all active members of any authorizing organization). By privacy policy, the vote choice is **never** included in email notifications.
 ```text
 Subject: [Vote Confirmed] Your Organization Cast a Vote: 'Approval of Annual Research Budget 2026'
 Representative: Minas Dasygenis

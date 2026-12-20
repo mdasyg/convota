@@ -16,7 +16,7 @@
                     <span>
                         <strong>Ενημέρωση εξουσιοδοτήσεων:</strong> Συνολική βαρύτητα που καταχωρήθηκε:
                         <strong><?= htmlspecialchars((string)($result['total_weight'] ?? 1)) ?> ψήφοι</strong>.
-                        Στάλθηκε αυτόματα email ενημέρωσης με την επιλογή που ψηφίσατε στους φορείς που σάς εξουσιοδότησαν:
+                        Στάλθηκε αυτόματα email επιβεβαίωσης συμμετοχής (χωρίς την επιλογή ψήφου) στα ενεργά μέλη των φορέων που σάς εξουσιοδότησαν:
                         <strong><?= htmlspecialchars(implode(', ', $result['proxied_organizations'] ?? [])) ?></strong>.
                     </span>
                 </div>

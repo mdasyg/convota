@@ -24,7 +24,7 @@
 ## 2. MANDATORY OPERATIONAL WORKFLOWS & PIPELINES
 - **Git Cycle:** `git pull origin main` → edits → tests + Playwright/UX checks → `git add <specific files>` → Conventional Commit (`feat/fix/docs/chore(scope): summary`) → `git push origin main` → report commit hash. Keep `README.md` and `README-GR.md` in sync in the same commit.
 - **Test Matrix:**
-  - *Syntax & Backend:* `php -l` on modified PHP files + `MAIL_DRIVER=log php tests/run_all_tests.php` (10 phases, 249/249 PASS, zero leftover `test_*.sqlite` / `test_*.log`, zero live `data/mail.log` pollution).
+  - *Syntax & Backend:* `php -l` on modified PHP files + `MAIL_DRIVER=log php tests/run_all_tests.php` (10 phases, 250/250 PASS, zero leftover `test_*.sqlite` / `test_*.log`, zero live `data/mail.log` pollution).
   - *Web / Playwright & UX:* NO local browsers allowed. Use remote Playwright (`http://10.100.9.111:3000/execute`) via `/projects/LLM.Minas.ToolsMethods/tools/ui_check.py --ux` inside `(ulimit -v 2097152 && timeout -k 10 15m ...)`. `overflow_elements == []`, `page_js_errors == []`, audit `fail=0` across all 6 profiles (desktop 1920×1080, laptop 1024×768, Pixel 5, 320×640, landscape, tablet). Inspect clean screenshots and follow `UI.Layout.Quality.md` §4 + `UX.Testing.md` U1–U14. Always destroy temporary sessions/cookie files in `finally`.
   - *Proxy / Custom UA:* Send custom `User-Agent` to `arch.ece.uowm.gr` (bot trap gzip bomb).
 - **Completion:** Append one-line entry to `/root/AI_agent-cli.log`, structured entry to `/root/AI_agent-cli_memories.md` and `/projects/convota/CHANGELOG_AI_memories.md`, then dispatch one Greek iMsg via `/root/imsg-notify.sh '[convota | /projects/convota] <τίτλος>' '<2-3 προτάσεις>'` and verify exit code `0`.
@@ -73,7 +73,7 @@ bash /projects/LLM.Minas.ToolsMethods/tools/handoff_check.sh /projects/convota
   - Effective weight = own weight + all active eligible incoming proxies. Secret ballots store 1 combined `anonymous_ballots` row; open ballots store per-org rows summing to total weight.
   - Original grantor cannot vote directly while an outgoing proxy is active (must revoke first).
   - External email proxies authenticate via `/proxy-login?token=...` (rate-limited, scoped strictly to `$_SESSION['convota_proxy_auth']`).
-  - Voting via proxy immediately sends Greek email (`sendProxyVoteCastAlert`) to grantor explicitly stating **that** and **what option** was cast.
+  - Voting via proxy immediately sends Greek **participation-only** confirmation email (`sendProxyVoteCastAlert`) to all active members of the authorizing organization — **NEVER** the vote choice (**A06.1 policy decision 2026-12-20**). `VotingService::resendProxyParticipationAlert()` provides ballot-blind independent resend without altering votes or leaking choices (**A10.1**).
 - **Test Mailbox Guard:** `MailerService` routes all non-admin outbound mail strictly to `convota@email.vlsi.gr` (preserving `adminconvota@email.vlsi.gr`). `data/mail.log` (`0600`) and `audit_logs` (`email_sent`/`email_failed`) record **only minimized JSONL metadata** (`timestamp`, `correlation_id`, `event_type`, `status`, `driver`, `recipient`, redacted `reason`) — zero body, zero vote choice, zero subject free-text.
 - **Data Permissions:** `data/` is `2770 www-data:www-data`, `data/*.sqlite` (and `-wal`/`-shm`) are `0660`, `data/mail.log` is `0600`, `config/config.local.php` is `0640 root:www-data` (enforced by `scripts/init_db.php`, `pull-push.sh`, and `Database.php`).
 - **Subpath Portability:** Always use `url('/path')` and `full_url('/path')` — never hardcode `/convota/` or hostnames in views/JS/emails.
@@ -101,20 +101,20 @@ N/A — Tier 2 (single unified PHP web application).
   2. Pre-`1.8.1` historical lines in live `data/mail.log` will be truncated automatically on `php scripts/init_db.php --confirm` (or rotate manually before production use).
   3. Accepted `ui_audit` warns: navbar `Έξοδος` `BUTTON_WRAP` heuristic (`77 px`), `ROW_GAP` on `/organizations` header checkbox group, `TARGET_44` on native `13×13` checkbox input inside full-height `<label>`.
   4. Rotate the live admin password before production deployment (tracked in `.secrets.env`).
-  5. Formal assembly officer sign-off pending on A06.1 6-case proxy secrecy matrix (`auditing/Security_Audit_Convota.md`).
+  5. ~~Formal assembly officer sign-off pending on A06.1 6-case proxy secrecy matrix~~ — **DECIDED & IMPLEMENTED (2026-12-20):** Proxy vote choice is **never** sent by email; only participation confirmation is sent to all active members of the authorizing organization (`A06.1` & `A10.1` closed).
 
 ---
 
 ## 8. NEXT SESSION HANDOFF
 - **Completed in last session:** 2026-12-20 (`v1.8.1`) — Remediated OWASP Top 10:2025 audit findings from `auditing/Security_Audit_Convota.md`: A02.1 least-privilege `data/` permissions (`2770` dir, `0660` DB/WAL/SHM, `0600` `mail.log`, `0640` `config.local.php`, separated private `data/` in `pull-push.sh`, updated `init_db.php` & `Database.php` + live tree), A09.1 minimized JSONL mail/audit logging + `MailerService::enableCapture()`/`redactSecrets()`, A03.1 `VERSION` single source of truth (`1.8.1`), A07.1 password-reset revocation of `remember_tokens` & `api_tokens`, A06.1 explicit proxy secrecy notices in Greek (`ballot.php`, `proxies/index.php`), Phase 10 isolated controller/edge-case test suite (`tests/test_phase10_audit_remediation.php`), updated `test_phase4.php`/`test_phase8_proxies.php`/`test_security_fixes.php`, and appended full Remediation Response & Verification Log to `auditing/Security_Audit_Convota.md`.
 - **Verified status:**
-  - All 10 PHP test suites pass (`249/249` PASS, `0` FAIL; Phase 10: `32/32`); zero live `data/mail.log` pollution verified.
+  - All 10 PHP test suites pass (`250/250` PASS, `0` FAIL; Phase 10: `33/33`); zero live `data/mail.log` pollution verified.
   - Live `https://arch.ece.uowm.gr/convota/{,login,api/me,docs/API_M2M.md,docs/ODIGOS_MELON_EL.pdf}`: all 7 security headers emitted strictly once (`Strict-Transport-Security`, `X-Frame-Options: DENY`, `X-XSS-Protection: 0`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`, `Content-Security-Policy`); `CONVOTA_SESSID` flags: `secure; HttpOnly; SameSite=Strict`.
   - Active PHP-FPM 8.4 verified: `display_errors = Off`, `display_startup_errors = Off`, `log_errors = On`, `expose_php = Off`, `config.local.php` `app.debug` unset (inherits `false`).
   - `tools/ui_check.py --ux` on `https://arch.ece.uowm.gr/convota/login`: **6/6 PASS** (`fail=0`, `warn=0`, zero overflow/JS errors). Contact sheet visually inspected.
   - Live `/projects/convota/data/` verified `2770`/`0660`/`0600` (`www-data:www-data`).
 - **Git & uncommitted changes:** Branch `main`, clean working tree.
-- **Pending user decisions:** (1) Formal assembly officer sign-off on A06.1 §5 cases 5–6 (whether secret proxy choice emails go to all active members of the authorizing org). (2) Confirm HIGH-2/HIGH-4 rotation evidence & `data/mail.log` retention/logrotate policy. (3) Confirm whether PolyForm NC 1.0.0 + Attribution + CC BY-NC-SA 4.0 docs suffices for ΕΛΛΑΚ or if dual-licensing is desired.
+- **Pending user decisions:** (1) Confirm HIGH-2/HIGH-4 rotation evidence & `data/mail.log` retention/logrotate policy. (2) Confirm whether PolyForm NC 1.0.0 + Attribution + CC BY-NC-SA 4.0 docs suffices for ΕΛΛΑΚ or if dual-licensing is desired.
 - **Exact resumption point:** `/projects/convota/documentation/ODIGOS_MELON_EL.md` & `/projects/convota/src/Controllers/ApiController.php`.
 - **Immediate next steps:**
   1. Test a live end-to-end proxy flow manually in the browser with `convota@email.vlsi.gr` if desired.
