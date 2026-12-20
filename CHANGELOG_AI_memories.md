@@ -136,3 +136,9 @@ Structured history of sessions, decisions, fixes, and verification results for `
 - **Commit:** `cb96b63` (`main`, pushed to `origin`).
 - Checked `/var/log/nginx/error.log` (clean since `11:25:57`; two earlier `AuthService.php:413` memory-exhaustion fatals predated recursive `logout()` fix; five benign FastCGI temp-buffer `[warn]` lines when streaming 1.2 MB `ODIGOS_MELON_EL.pdf`), `error.log.1` (0 convota matches), and `/var/log/php8.4-fpm.log` (clean).
 - Updated `AGENTS.md` (13,291 B, zero local paths, reflects 5th Codex recheck `a4426c3` with **0 OPEN** code findings, 258/258 PASS, Watchdog v3, wide login, single-source `about_modal.php`, EL/EN i18n, AGPL-3.0-or-later, arbitrary subpath portability).
+
+## 2026-12-20 19:52 — convota: Restore Default Path in config/convota.crontab — Antigravity (Gemini)
+- **Commit:** `da2193f` (`main`, pushed to `origin`).
+- Set default `/projects/convota` path in `config/convota.crontab` while retaining the comment instructing deployers to replace it with their actual installation directory outside the web root.
+- Verified `bash scripts/mail_watchdog.sh --dry-run --verbose` exits `0`.
+- Noted Debian `cron` caveat: symlink `/etc/cron.d/convota.crontab` contains a dot (ignored by `cron`); should be named `/etc/cron.d/convota`.
