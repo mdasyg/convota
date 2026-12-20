@@ -45,3 +45,8 @@ Structured history of sessions, decisions, fixes, and verification results for `
 - **A02.2 (read-only SSH to `arch.ece.uowm.gr` via `webdevel`):** Root cause of duplicate HSTS is `/home/webdevel/staging/config/nginx/arch.ece.uowm.gr:227` (server-level HSTS) + backend `SecurityHeaders.php:48`; fix is adding `proxy_hide_header Strict-Transport-Security;` inside `/usr/local/etc/nginx/locations/convota.conf` (`location ^~ /convota/`) and reloading nginx.
 - **Test isolation:** Isolated all legacy suites (`test_phase1`, `test_phase2`, `test_phase3`, `test_phase5`, `test_security_fixes`, `test_nginx_routing`) to temp mail logs. Verified **10/10 suites, 246/246 PASS**, live `data/mail.log` unchanged (`ZERO_POLLUTION_OK`).
 - **`scripts/init_db.php`:** Added safe log truncation (`data/mail.log` + `data/*.log` on default reset, or `--mail-log=PATH`) to 0 bytes with mode `0600` (`www-data:www-data`). Covered in Phase 10 (`29/29 PASS`).
+
+## 2026-12-20 15:48 — convota: nginx HSTS hide header & inclusive wording in README/docs/UI — Antigravity (Gemini Helium)
+- Added `proxy_hide_header Strict-Transport-Security;` to `config/convota.conf` and `convota.conf` (identical) ready to copy to frontend `/usr/local/etc/nginx/locations/convota.conf`.
+- Replaced defensive "χωρίς γνώσεις πληροφορικής" / "χωρίς τεχνικές γνώσεις" / "μη πληροφορικούς" / "non-IT" phrasing with inclusive "για όλους" / "for Everyone" in `README.md`, `README-GR.md`, `documentation/ODIGOS_MELON_EL.md`, and `src/Views/layouts/auth_layout.php`.
+- Rebuilt `documentation/ODIGOS_MELON_EL.pdf` via `md2pdf` (5/5 PNGs embedded, selectable Greek text verified) and confirmed live HTTP 200.

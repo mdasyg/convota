@@ -21,7 +21,7 @@
 
 Το **Convota** (*«Ψηφίζουμε Μαζί»*, από το λατινικό *con-* + *vota*) είναι ένα ανοιχτό, απλό και ασφαλές πληροφοριακό σύστημα διαχείρισης **Γενικής Συνέλευσης, Παρουσιών, Εξουσιοδοτήσεων, Δυναμικής Απαρτίας και Ψηφοφοριών**, υλοποιημένο με **PHP 8.4** και **SQLite3 (WAL mode)** χωρίς εξωτερικά frameworks.
 
-Έχει σχεδιαστεί ώστε να χρησιμοποιείται άνετα και από άτομα **χωρίς γνώσεις πληροφορικής** σε πανεπιστήμια, συλλόγους, ομοσπονδίες, συνεταιρισμούς, ΜΚΟ και κοινότητες όπως η ΕΛΛΑΚ.
+Έχει σχεδιαστεί για **όλους** — με καθαρή δομή και απλή γλώσσα — σε πανεπιστήμια, συλλόγους, ομοσπονδίες, συνεταιρισμούς, ΜΚΟ και κοινότητες όπως η ΕΛΛΑΚ.
 
 > **Βασική αρχή:** *Η ψήφος ανήκει στον φορέα· ο ορισμένος εκπρόσωπος είναι το ταυτοποιημένο άτομο που ασκεί το δικαίωμα ψήφου του φορέα.*
 
@@ -84,7 +84,7 @@
 </p>
 
 ### Βασικά Χαρακτηριστικά
-- **Φιλικό ελληνικό UX για μη πληροφορικούς:** οδηγός 3 βημάτων στην αρχική οθόνη, απλή γλώσσα, responsive πίνακες (μετατρέπονται σε κάρτες σε κινητά και tablet), πλήρης προσβασιμότητα WCAG 2.2 AA (`ui_check.py --ux` PASS).
+- **Απλό, φιλικό ελληνικό UX για όλους:** οδηγός 3 βημάτων στην αρχική οθόνη, καθαρή γλώσσα, responsive πίνακες (μετατρέπονται σε κάρτες σε κινητά και tablet), πλήρης προσβασιμότητα WCAG 2.2 AA (`ui_check.py --ux` PASS).
 - **Παροχή Εξουσιοδότησης (`/proxies`):**
   - Επιλογή είτε **άλλου μέλους** είτε **εξωτερικού email** (προσωπικός σύνδεσμος `/proxy-login?token=...` με SHA-256 hash).
   - Ορισμός από **μέλος**, **Πρόεδρο** (π.χ. από ενυπόγραφο email) ή **Διαχειριστή / Γραμματέα**.
@@ -139,7 +139,7 @@ Designed for universities, academic senates, research consortia, associations, c
 > **Core Axiom:** *The vote belongs to the organization; the designated representative is the authenticated person exercising that organization's voting right.*
 
 ### Key Features
-- **Friendly Greek UI for Non-IT Users:** 3-step onboarding guide, plain language across every screen, responsive stacked card-tables on mobile/tablet, WCAG 2.2 AA accessibility (`ui_check.py --ux` PASS).
+- **Simple, Friendly Greek UI for Everyone:** 3-step onboarding guide, plain language across every screen, responsive stacked card-tables on mobile/tablet, WCAG 2.2 AA accessibility (`ui_check.py --ux` PASS).
 - **Proxy Authorizations (`/proxies`):**
   - Delegate voting rights to either another **registered member** or an **external email address** (SHA-256-hashed CSPRNG token link `/proxy-login?token=...`).
   - Settable by **members**, the **President** (e.g., from a signed email), or the **Administrator / Secretary**.
