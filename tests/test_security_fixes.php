@@ -40,6 +40,11 @@ $testDb = __DIR__ . '/test_security.sqlite';
 if (file_exists($testDb)) @unlink($testDb);
 
 try {
+    $testAdminPass = getenv('CONVOTA_ADMIN_PASSWORD') ?: '';
+    if ($testAdminPass === '') {
+        $testAdminPass = 'TestAdmin_' . bin2hex(random_bytes(8));
+        putenv("CONVOTA_ADMIN_PASSWORD={$testAdminPass}");
+    }
     $db = new Database($testDb);
     $migrations = new Migrations($db);
     $migrations->run();
@@ -144,7 +149,7 @@ try {
     // 6. [HIGH-4] Hardcoded Default Password Warning Check
     // -------------------------------------------------------------
     $adminUser = $db->fetch("SELECT * FROM users WHERE system_role = 'admin'");
-    $hasDefaultAdminPass = password_verify('AdminConvota2026!', $adminUser['password_hash']);
+    $hasDefaultAdminPass = password_verify($testAdminPass, $adminUser['password_hash']);
     assertSec("[HIGH-4] Default admin password accurately detected for dashboard warning banner", $hasDefaultAdminPass === true);
 
     // -------------------------------------------------------------

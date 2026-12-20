@@ -3,18 +3,21 @@ declare(strict_types=1);
 
 /**
  * Convota - Core Application Configuration
+ * Real secrets (CONVOTA_APP_KEY, CONVOTA_ADMIN_PASSWORD, CONVOTA_MEMBER_PASSWORD)
+ * live in /projects/LLM.Minas.ToolsMethods/.secrets.env and are supplied via
+ * environment variables or the git-ignored config/config.local.php file.
  */
 
-return [
+$config = [
     'app' => [
         'name' => 'Convota',
-        'title' => 'Convota — General Assembly Presence & Voting System',
-        'version' => '1.0.0',
+        'title' => 'Convota — Σύστημα Γενικής Συνέλευσης, Εξουσιοδοτήσεων & Ψηφοφοριών',
+        'version' => '1.7.0',
         'env' => getenv('APP_ENV') ?: 'production', // 'production', 'development', 'testing'
         'debug' => (bool)(getenv('APP_DEBUG') ?: false),
         'base_url' => getenv('APP_BASE_URL') ?: '',
         'force_https' => (bool)(getenv('APP_FORCE_HTTPS') ?: false),
-        'app_key' => getenv('APP_KEY') ?: 'convota_secret_staging_key_2026_secure',
+        'app_key' => getenv('CONVOTA_APP_KEY') ?: (getenv('APP_KEY') ?: ''),
     ],
 
     'security' => [
@@ -48,3 +51,13 @@ return [
         'hash_algorithm' => 'sha256',
     ]
 ];
+
+$localConfigFile = __DIR__ . '/config.local.php';
+if (is_file($localConfigFile)) {
+    $local = require $localConfigFile;
+    if (is_array($local)) {
+        $config = array_replace_recursive($config, $local);
+    }
+}
+
+return $config;

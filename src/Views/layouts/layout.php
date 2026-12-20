@@ -1,8 +1,28 @@
 <?php
 use Convota\Security\Csrf;
+
+$currentPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?? '/';
+if (!empty($basePath) && str_starts_with($currentPath, $basePath)) {
+    $currentPath = substr($currentPath, strlen($basePath)) ?: '/';
+}
+$isNavActive = static function (string $prefix) use ($currentPath): string {
+    if ($prefix === '/dashboard') {
+        return ($currentPath === '/' || $currentPath === '/dashboard') ? ' active' : '';
+    }
+    return str_starts_with($currentPath, $prefix) ? ' active' : '';
+};
+
+$roleLabel = 'Μέλος';
+if (!empty($currentUser)) {
+    $roleLabel = match ($currentUser['system_role']) {
+        'admin' => 'Διαχειριστής / Γραμματέας',
+        'president' => 'Πρόεδρος',
+        default => 'Μέλος'
+    };
+}
 ?>
 <!DOCTYPE html>
-<html lang="en">
+<html lang="el">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -15,54 +35,66 @@ use Convota\Security\Csrf;
     <link rel="stylesheet" href="<?= url('/assets/css/app.css') ?>">
 </head>
 <body>
+    <a href="#main-content" class="skip-link">Μετάβαση στο κυρίως περιεχόμενο</a>
+
     <header class="navbar">
         <a href="<?= url('/dashboard') ?>" class="navbar-brand">
-            <span style="font-size: 1.5rem;">🗳️</span>
+            <span aria-hidden="true">🗳️</span>
             <span>Convota</span>
         </a>
 
-        <nav>
+        <nav aria-label="Κύριο μενού">
             <ul class="navbar-nav">
-                <li><a href="<?= url('/dashboard') ?>" class="nav-link">Dashboard</a></li>
-                
+                <li><a href="<?= url('/dashboard') ?>" class="nav-link<?= $isNavActive('/dashboard') ?>">Αρχική</a></li>
+
                 <?php if (!empty($currentUser) && in_array($currentUser['system_role'], ['admin', 'president'], true)): ?>
-                    <li><a href="<?= url('/organizations') ?>" class="nav-link">Organizations</a></li>
-                    <li><a href="<?= url('/meetings') ?>" class="nav-link">Meetings</a></li>
-                    <li><a href="<?= url('/proposals') ?>" class="nav-link">Proposals</a></li>
-                    <li><a href="<?= url('/csv') ?>" class="nav-link">CSV</a></li>
+                    <li><a href="<?= url('/meetings') ?>" class="nav-link<?= $isNavActive('/meetings') ?>">Συνεδριάσεις</a></li>
+                    <li><a href="<?= url('/proposals') ?>" class="nav-link<?= $isNavActive('/proposals') ?>">Ψηφοφορίες</a></li>
+                    <li><a href="<?= url('/proxies') ?>" class="nav-link<?= $isNavActive('/proxies') ?>">Εξουσιοδοτήσεις</a></li>
+                    <li><a href="<?= url('/organizations') ?>" class="nav-link<?= $isNavActive('/organizations') ?>">Φορείς</a></li>
+                    <li><a href="<?= url('/csv') ?>" class="nav-link<?= $isNavActive('/csv') ?>">Εισαγωγή λίστας</a></li>
                     <?php if ($currentUser['system_role'] === 'admin'): ?>
-                        <li><a href="<?= url('/audit') ?>" class="nav-link">Audit Log</a></li>
+                        <li><a href="<?= url('/audit') ?>" class="nav-link<?= $isNavActive('/audit') ?>">Ιστορικό</a></li>
+                    <?php endif; ?>
+                <?php elseif (!empty($proxyAuth)): ?>
+                    <li><a href="<?= url('/proxies') ?>" class="nav-link<?= $isNavActive('/proxies') ?>">Η εξουσιοδότησή μου</a></li>
+                <?php else: ?>
+                    <li><a href="<?= url('/proxies') ?>" class="nav-link<?= $isNavActive('/proxies') ?>">Εξουσιοδοτήσεις</a></li>
+                    <?php if (!empty($currentUser['organization_id']) || !empty($orgAuth['organization_id'])): ?>
+                        <li><a href="<?= url('/organizations/portal') ?>" class="nav-link<?= $isNavActive('/organizations/portal') ?>">Ο φορέας μου</a></li>
                     <?php endif; ?>
                 <?php endif; ?>
 
-                <?php if (!empty($currentUser['organization_id']) || !empty($orgAuth['organization_id'])): ?>
-                    <li><a href="<?= url('/organizations/portal') ?>" class="nav-link">Delegation Portal</a></li>
-                <?php endif; ?>
-
-                <li><a href="<?= url('/proposals/verify-receipt') ?>" class="nav-link">Verify Ballot</a></li>
+                <li><a href="<?= url('/proposals/verify-receipt') ?>" class="nav-link<?= $isNavActive('/proposals/verify-receipt') ?>">Έλεγχος ψήφου</a></li>
 
                 <?php if (!empty($currentUser)): ?>
                     <li class="nav-user">
-                        <span>👤 <?= htmlspecialchars($currentUser['name']) ?></span>
-                        <span class="badge badge-primary"><?= htmlspecialchars(strtoupper($currentUser['system_role'])) ?></span>
+                        <span><?= htmlspecialchars($currentUser['name']) ?></span>
+                        <span class="badge"><?= htmlspecialchars($roleLabel) ?></span>
                     </li>
-                    <li><a href="<?= url('/logout') ?>" class="btn btn-secondary btn-sm">Sign Out</a></li>
+                    <li><a href="<?= url('/logout') ?>" class="btn btn-secondary btn-sm">Έξοδος</a></li>
                 <?php elseif (!empty($orgAuth)): ?>
                     <li class="nav-user">
-                        <span>🔑 <?= htmlspecialchars($orgAuth['organization_name']) ?></span>
-                        <span class="badge badge-info">SHARED KEY</span>
+                        <span><?= htmlspecialchars($orgAuth['organization_name']) ?></span>
+                        <span class="badge">Κωδικός φορέα</span>
                     </li>
-                    <li><a href="<?= url('/logout') ?>" class="btn btn-secondary btn-sm">Exit Key</a></li>
+                    <li><a href="<?= url('/logout') ?>" class="btn btn-secondary btn-sm">Έξοδος</a></li>
+                <?php elseif (!empty($proxyAuth)): ?>
+                    <li class="nav-user">
+                        <span><?= htmlspecialchars($proxyAuth['proxy_name']) ?></span>
+                        <span class="badge">Εξουσιοδοτημένος</span>
+                    </li>
+                    <li><a href="<?= url('/logout') ?>" class="btn btn-secondary btn-sm">Έξοδος</a></li>
                 <?php else: ?>
-                    <li><a href="<?= url('/login') ?>" class="btn btn-primary btn-sm">Sign In</a></li>
+                    <li><a href="<?= url('/login') ?>" class="btn btn-secondary btn-sm">Είσοδος</a></li>
                 <?php endif; ?>
             </ul>
         </nav>
     </header>
 
-    <main class="container">
+    <main id="main-content" class="container">
         <?php if (!empty($flash)): ?>
-            <div class="alert alert-<?= htmlspecialchars($flash['type']) ?>">
+            <div class="alert alert-<?= htmlspecialchars($flash['type']) ?>" role="<?= $flash['type'] === 'danger' ? 'alert' : 'status' ?>" aria-live="polite">
                 <span><?= htmlspecialchars($flash['message']) ?></span>
             </div>
         <?php endif; ?>
@@ -71,51 +103,49 @@ use Convota\Security\Csrf;
     </main>
 
     <footer class="footer">
-        <p><a href="javascript:void(0)" onclick="ConvotaAbout.open()" style="font-weight: 700; color: var(--primary); text-decoration: underline; cursor: pointer;">Convota</a> — Secure General Assembly Presence & Voting System | Powered by PHP 8.4 & SQLite WAL Mode</p>
+        <p>
+            <button type="button" class="btn-ghost" data-open-about style="font-weight: 700; color: var(--primary); text-decoration: underline; border: none; background: transparent; cursor: pointer; padding: 0.25rem 0.5rem; min-height: 2rem; display: inline-flex; align-items: center;">Convota</button>
+            — Εύκολο και ασφαλές σύστημα Γενικής Συνέλευσης, παρουσιών, εξουσιοδοτήσεων και ψηφοφοριών.
+        </p>
     </footer>
 
     <!-- Convota About Modal -->
-    <div id="convota-about-modal" class="convota-modal" style="display: none;">
-        <div class="convota-modal-backdrop" onclick="ConvotaAbout.close()"></div>
+    <div id="convota-about-modal" class="convota-modal" role="dialog" aria-modal="true" aria-labelledby="convota-about-title" hidden style="display: none;">
+        <div class="convota-modal-backdrop" data-close-about></div>
         <div class="convota-modal-content">
             <div class="convota-modal-header">
-                <div style="display: flex; align-items: center; gap: 0.75rem;">
-                    <span style="font-size: 2rem;">🗳️</span>
+                <div class="cluster">
+                    <span aria-hidden="true" style="font-size: 1.85rem;">🗳️</span>
                     <div>
-                        <h2 style="font-size: 1.35rem; font-weight: 800; color: var(--primary); margin: 0;">Convota</h2>
-                        <p style="margin: 0; font-size: 0.8rem; color: var(--text-muted);">Voting Together — Assembly Presence & Decision Platform</p>
+                        <h2 id="convota-about-title" style="font-size: 1.25rem; font-weight: 800; color: var(--primary);">Convota</h2>
+                        <p style="font-size: 0.85rem; color: var(--text-muted);">Ψηφίζουμε μαζί — Πλατφόρμα Γενικής Συνέλευσης</p>
                     </div>
                 </div>
-                <button type="button" class="convota-modal-close" onclick="ConvotaAbout.close()" title="Close">&times;</button>
+                <button type="button" class="convota-modal-close" data-close-about aria-label="Κλείσιμο παραθύρου">&times;</button>
             </div>
-            <div class="convota-modal-body">
-                <div style="margin-bottom: 1.25rem;">
-                    <h4 style="font-size: 0.95rem; font-weight: 700; color: var(--primary); margin-bottom: 0.35rem;">What is Convota?</h4>
-                    <p style="font-size: 0.88rem; line-height: 1.5; color: #334155; margin: 0;">
-                        Convota is a secure web-based information and decision-making system designed for general assembly presence verification, dynamic quorum calculation, and cryptographic voting in member-driven collectives, federations, associations, research networks, and NGOs.
+            <div class="convota-modal-body stack">
+                <div>
+                    <h3 style="font-size: 0.98rem; font-weight: 700; color: var(--primary); margin-bottom: 0.25rem;">Τι είναι το Convota;</h3>
+                    <p style="font-size: 0.92rem; color: var(--text-main);">
+                        Το Convota είναι ένα απλό και αξιόπιστο σύστημα για τη διαχείριση συνελεύσεων, την καταγραφή παρουσιών και απαρτίας, την παροχή εξουσιοδοτήσεων και τη διεξαγωγή μυστικών ή ονομαστικών ψηφοφοριών.
                     </p>
                 </div>
-                <div style="margin-bottom: 1.25rem;">
-                    <h4 style="font-size: 0.95rem; font-weight: 700; color: var(--primary); margin-bottom: 0.35rem;">Etymology & Name Origin</h4>
-                    <p style="font-size: 0.88rem; line-height: 1.5; color: #334155; margin: 0;">
-                        The name <strong>Convota</strong> originates from the Latin prefix <em>con-</em> (signifying <em>together</em> or <em>collectively</em>) and <em>vota</em> (plural of <em>votum</em>, meaning <em>votes</em>, <em>resolutions</em>, or <em>shared aspirations</em>).<br>
-                        <strong>Convota = Voting Together.</strong>
+                <div>
+                    <h3 style="font-size: 0.98rem; font-weight: 700; color: var(--primary); margin-bottom: 0.25rem;">Προέλευση ονόματος</h3>
+                    <p style="font-size: 0.92rem; color: var(--text-main);">
+                        Από το λατινικό <em>con-</em> (μαζί) + <em>vota</em> (ψήφοι) → <strong>Ψηφίζουμε μαζί</strong>.
                     </p>
                 </div>
-                <div style="background: #f8fafc; border-left: 4px solid var(--primary); padding: 0.85rem 1rem; border-radius: 4px; margin-bottom: 1.25rem;">
-                    <p style="font-size: 0.88rem; font-weight: 600; color: #0f172a; margin: 0;">
-                        System Architecture and Implementation by Minas Dasygenis for my friend Aris Repoulias.
-                    </p>
-                </div>
-                <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.82rem; color: #64748b; border-top: 1px solid var(--border); padding-top: 0.85rem;">
-                    <span><strong>Date:</strong> 2026-10-02</span>
-                    <span style="font-family: monospace; font-weight: 600; background: #e2e8f0; padding: 2px 8px; border-radius: 4px; color: #1e293b;">Version: 20261002</span>
+                <div class="help-box">
+                    <p style="font-weight: 600;">Αρχιτεκτονική και υλοποίηση: Μηνάς Δασυγένης, για τον φίλο Άρη Ρεπούλια.</p>
                 </div>
             </div>
         </div>
     </div>
 
-    <script nonce="<?= \Convota\Security\SecurityHeaders::getNonce() ?>" src="<?= url('/assets/js/app.js') ?>"></script>
-
+    <script nonce="<?= \Convota\Security\SecurityHeaders::getNonce() ?>" src="<?= url('/assets/js/app.js') ?>" defer></script>
+    <?php if (isset($_GET['uiaudit'])): ?>
+        <script nonce="<?= \Convota\Security\SecurityHeaders::getNonce() ?>" src="<?= url('/assets/js/dev/ui_audit.js') ?>" defer></script>
+    <?php endif; ?>
 </body>
 </html>

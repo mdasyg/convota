@@ -1,254 +1,222 @@
 <?php
 use Convota\Security\Csrf;
 ?>
-<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
+<div class="page-header">
     <div>
-        <h1 style="font-size: 1.5rem; font-weight: 700;">Delegation Portal: <?= htmlspecialchars($org['name']) ?></h1>
-        <p style="color: var(--text-muted); font-size: 0.9rem;">
-            Manage your organization's representatives, designate the active voting delegate, and control shared access keys.
+        <h1>Ο φορέας μου: <?= htmlspecialchars($org['name']) ?></h1>
+        <p class="page-subtitle">
+            Επιλέξτε ποιο μέλος θα ψηφίσει στη συνέλευση, διαχειριστείτε τους αναπληρωτές σας ή δώστε εξουσιοδότηση.
         </p>
     </div>
 
-    <div>
-        <span class="badge badge-info" style="font-size: 0.85rem;">Weight: <?= htmlspecialchars((string)$org['voting_weight']) ?> <?= $org['voting_weight'] == 1 ? 'Vote' : 'Votes' ?></span>
+    <div class="cluster">
+        <span class="badge badge-info">Βάρος: <?= htmlspecialchars((string)$org['voting_weight']) ?> <?= $org['voting_weight'] == 1 ? 'ψήφος' : 'ψήφοι' ?></span>
         <?php if ($org['is_observer']): ?>
-            <span class="badge badge-warning">Observer</span>
+            <span class="badge badge-warning">Παρατηρητής</span>
         <?php endif; ?>
         <?php if ($org['is_president']): ?>
-            <span class="badge badge-president">President Organization</span>
+            <span class="badge badge-president">Προεδρεύων φορέας</span>
         <?php endif; ?>
+        <a href="<?= url('/proxies') ?>" class="btn btn-primary btn-sm">Παροχή Εξουσιοδότησης</a>
     </div>
 </div>
 
-<!-- 1. Active Assembly Designated Representative Section -->
+<!-- 1. Active Assembly Representative -->
 <?php if (!empty($activeMeeting)): ?>
-    <div class="card" style="border: 2px solid var(--accent); background: #f0f7ff;">
-        <div class="card-header" style="background: #e0effe;">
-            <h3 style="color: var(--primary);">🗳️ Active Assembly: <?= htmlspecialchars($activeMeeting['title']) ?></h3>
-            <span class="badge badge-primary">Current Session</span>
+    <section class="card" style="border: 2px solid var(--accent); background: var(--primary-light);">
+        <div class="card-header" style="background: #dbeafe;">
+            <h2 style="color: var(--primary);">Ενεργή συνεδρίαση: <?= htmlspecialchars($activeMeeting['title']) ?></h2>
+            <span class="badge badge-primary">Τώρα</span>
         </div>
         <div class="card-body">
-            <p style="font-size: 0.9rem; color: var(--text-main); margin-bottom: 1rem;">
-                <strong>Select Participating Member:</strong> The vote belongs to the organization, while the representative is the authenticated person exercising that organization's voting right during this assembly.
+            <p>
+                Επιλέξτε ποιο μέλος του φορέα σας συμμετέχει και θα ασκήσει το δικαίωμα ψήφου. Αν θέλετε να σας εκπροσωπήσει άτομο από <strong>άλλο φορέα</strong> ή εξωτερικό email, χρησιμοποιήστε τις <a href="<?= url('/proxies') ?>"><strong>Εξουσιοδοτήσεις</strong></a>.
             </p>
 
-            <form action="<?= url('/meetings/set-presence') ?>" method="POST" style="display: flex; gap: 0.75rem; align-items: flex-end; flex-wrap: wrap;">
+            <form action="<?= url('/meetings/set-presence') ?>" method="POST">
                 <?= Csrf::field() ?>
+                <input type="hidden" name="meeting_id" value="<?= (int)$activeMeeting['id'] ?>">
+                <input type="hidden" name="organization_id" value="<?= (int)$org['id'] ?>">
 
-                <input type="hidden" name="meeting_id" value="<?= $activeMeeting['id'] ?>">
-                <input type="hidden" name="organization_id" value="<?= $org['id'] ?>">
-
-                <div style="flex: 1; min-width: 250px;">
-                    <label class="form-label" for="representative_user_id">Designated Voting Member</label>
+                <div class="input-group">
+                    <label class="sr-only" for="representative_user_id">Εκπρόσωπος που θα ψηφίσει</label>
                     <select id="representative_user_id" name="representative_user_id" class="form-control" required>
                         <?php foreach ($org['members'] as $m): ?>
-                            <?php 
+                            <?php
                                 $isSelected = (!empty($presence['representative_user_id']) && (int)$presence['representative_user_id'] === (int)$m['id'])
                                     || (empty($presence['representative_user_id']) && $m['is_primary']);
                             ?>
-                            <option value="<?= $m['id'] ?>" <?= $isSelected ? 'selected' : '' ?>>
-                                <?= htmlspecialchars("{$m['name']} {$m['surname']} ({$m['email']})") ?> <?= $m['is_primary'] ? '— [Primary Delegate]' : '— [Substitute]' ?>
+                            <option value="<?= (int)$m['id'] ?>" <?= $isSelected ? 'selected' : '' ?>>
+                                <?= htmlspecialchars("{$m['name']} {$m['surname']} ({$m['email']})") ?><?= $m['is_primary'] ? ' [Τακτικός]' : ' [Αναπληρωτής]' ?>
                             </option>
                         <?php endforeach; ?>
                     </select>
+                    <button type="submit" class="btn btn-primary">Επιβεβαίωση παρουσίας</button>
+                    <?php if (!empty($presence['is_present'])): ?>
+                        <button type="submit" name="mark_absent" value="1" class="btn btn-secondary" onclick="return confirm('Να δηλωθεί ο φορέας ως απών από αυτή τη συνεδρίαση;');">Δήλωση απουσίας</button>
+                    <?php endif; ?>
                 </div>
-
-                <button type="submit" class="btn btn-primary">Confirm Designated Voter</button>
-
-                <?php if (!empty($presence['is_present'])): ?>
-                    <button type="submit" name="mark_absent" value="1" class="btn btn-secondary btn-sm" onclick="return confirm('Mark your organization as absent for this meeting?');">
-                        Mark Absent
-                    </button>
-                <?php endif; ?>
             </form>
 
             <?php if (!empty($presence['is_present'])): ?>
-                <div style="margin-top: 1rem; font-size: 0.85rem; color: var(--success); font-weight: 600;">
-                    ✓ Organization is currently marked PRESENT (Method: <?= htmlspecialchars($presence['check_in_method']) ?> at <?= htmlspecialchars($presence['checked_in_at']) ?> UTC)
+                <div style="font-size: 0.9rem; color: var(--success); font-weight: 700;">
+                    ✓ Ο φορέας είναι δηλωμένος ως ΠΑΡΩΝ (<?= htmlspecialchars($presence['checked_in_at']) ?> UTC)
                 </div>
             <?php endif; ?>
         </div>
-    </div>
+    </section>
 <?php endif; ?>
 
-<!-- 2. Roster Management (Primary & Substitutes) -->
-<div class="card">
+<!-- 2. Delegation Roster -->
+<section class="card">
     <div class="card-header">
-        <h3>Delegation Roster (Primary Delegate & Substitutes)</h3>
-        <span class="badge badge-secondary"><?= count($org['members']) ?> Registered Member(s)</span>
+        <h2>Μέλη &amp; αναπληρωτές του φορέα</h2>
+        <span class="badge badge-secondary"><?= count($org['members']) ?> μέλη</span>
     </div>
     <div class="card-body">
-        <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1rem;">
-            Any verified delegation member or administrator can add new substitutes or remove existing members (even the primary delegate). All modifications are permanently recorded in the tamper-evident audit log with IP and timestamp.
-        </p>
-
-        <div class="table-responsive">
-            <table class="table">
-                <thead>
+        <table class="table table--stack">
+            <thead>
+                <tr>
+                    <th>Ονοματεπώνυμο</th>
+                    <th>Email</th>
+                    <th>Τηλέφωνο</th>
+                    <th>Ρόλος</th>
+                    <th class="actions-cell">Ενέργειες</th>
+                </tr>
+            </thead>
+            <tbody>
+                <?php foreach ($org['members'] as $m): ?>
                     <tr>
-                        <th>Member Name</th>
-                        <th>Email Address</th>
-                        <th>Telephone</th>
-                        <th>Role</th>
-                        <th style="text-align: right;">Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php foreach ($org['members'] as $m): ?>
-                        <tr>
-                            <td>
-                                <strong><?= htmlspecialchars("{$m['name']} {$m['surname']}") ?></strong>
-                            </td>
-                            <td><?= htmlspecialchars($m['email']) ?></td>
-                            <td><?= htmlspecialchars($m['telephone'] ?? '—') ?></td>
-                            <td>
-                                <?php if ($m['is_primary']): ?>
-                                    <span class="badge badge-primary">Primary Delegate</span>
-                                <?php else: ?>
-                                    <span class="badge badge-secondary">Substitute Member</span>
-                                <?php endif; ?>
-                            </td>
-                            <td style="text-align: right;">
-                                <div style="display: inline-flex; gap: 0.35rem;">
-                                    <?php if (!$m['is_primary']): ?>
-                                        <form action="<?= url('/organizations/set-primary') ?>" method="POST" style="display: inline;">
-                                            <?= Csrf::field() ?>
-                                            <input type="hidden" name="organization_id" value="<?= $org['id'] ?>">
-                                            <input type="hidden" name="user_id" value="<?= $m['id'] ?>">
-                                            <button type="submit" class="btn btn-secondary btn-sm" title="Promote to Primary Delegate">Set Primary</button>
-                                        </form>
-                                    <?php endif; ?>
-
-                                    <form action="<?= url('/organizations/remove-member') ?>" method="POST" style="display: inline;" onsubmit="return confirm('Remove <?= htmlspecialchars($m['name']) ?> from the delegation roster? This action is recorded in the audit trail.');">
+                        <td data-label="Ονοματεπώνυμο"><strong><?= htmlspecialchars("{$m['name']} {$m['surname']}") ?></strong></td>
+                        <td data-label="Email" class="break-anywhere"><?= htmlspecialchars($m['email']) ?></td>
+                        <td data-label="Τηλέφωνο"><?= htmlspecialchars($m['telephone'] ?? '—') ?></td>
+                        <td data-label="Ρόλος">
+                            <?php if ($m['is_primary']): ?>
+                                <span class="badge badge-primary">Τακτικός</span>
+                            <?php else: ?>
+                                <span class="badge badge-secondary">Αναπληρωτής</span>
+                            <?php endif; ?>
+                        </td>
+                        <td data-label="Ενέργειες" class="actions-cell">
+                            <div class="btn-row">
+                                <?php if (!$m['is_primary']): ?>
+                                    <form action="<?= url('/organizations/set-primary') ?>" method="POST">
                                         <?= Csrf::field() ?>
-                                        <input type="hidden" name="organization_id" value="<?= $org['id'] ?>">
-                                        <input type="hidden" name="user_id" value="<?= $m['id'] ?>">
-                                        <button type="submit" class="btn btn-danger btn-sm" title="Remove Member">Remove</button>
+                                        <input type="hidden" name="organization_id" value="<?= (int)$org['id'] ?>">
+                                        <input type="hidden" name="user_id" value="<?= (int)$m['id'] ?>">
+                                        <button type="submit" class="btn btn-secondary btn-sm">Ορισμός ως τακτικός</button>
                                     </form>
-                                </div>
-                            </td>
-                        </tr>
-                    <?php endforeach; ?>
-                </tbody>
-            </table>
-        </div>
+                                <?php endif; ?>
+                                <form action="<?= url('/organizations/remove-member') ?>" method="POST" onsubmit="return confirm('Να αφαιρεθεί το μέλος <?= htmlspecialchars(addslashes($m['name'])) ?>;');">
+                                    <?= Csrf::field() ?>
+                                    <input type="hidden" name="organization_id" value="<?= (int)$org['id'] ?>">
+                                    <input type="hidden" name="user_id" value="<?= (int)$m['id'] ?>">
+                                    <button type="submit" class="btn btn-danger btn-sm">Αφαίρεση</button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+            </tbody>
+        </table>
 
-        <!-- Add Substitute Member Form -->
-        <div style="margin-top: 1.5rem; background: #f8fafc; border: 1px solid var(--border); border-radius: var(--radius); padding: 1.25rem;">
-            <h4 style="font-size: 1rem; font-weight: 600; margin-bottom: 0.75rem;">➕ Add Substitute Member</h4>
-            <form action="<?= url('/organizations/add-member') ?>" method="POST">
-
+        <!-- Add Member -->
+        <div style="margin-top: var(--s4); background: #f8fafc; border: 1px solid var(--border-light); border-radius: var(--radius-sm); padding: var(--s4);">
+            <h3 style="font-size: 1rem; font-weight: 700; margin-bottom: var(--s3);">+ Προσθήκη αναπληρωματικού μέλους</h3>
+            <form action="<?= url('/organizations/add-member') ?>" method="POST" data-prevent-double>
                 <?= Csrf::field() ?>
-                <input type="hidden" name="organization_id" value="<?= $org['id'] ?>">
+                <input type="hidden" name="organization_id" value="<?= (int)$org['id'] ?>">
 
-                <div class="form-row">
-                    <div class="form-group">
-                        <label class="form-label" for="new_name">First Name</label>
-                        <input type="text" id="new_name" name="name" class="form-control" placeholder="First Name" required>
+                <div class="form-grid" style="margin-bottom: var(--s3);">
+                    <div class="field">
+                        <label class="form-label" for="new_name">Όνομα <span class="req-mark">*</span></label>
+                        <input type="text" id="new_name" name="name" class="form-control" required>
                     </div>
-                    <div class="form-group">
-                        <label class="form-label" for="new_surname">Surname</label>
-                        <input type="text" id="new_surname" name="surname" class="form-control" placeholder="Surname" required>
+                    <div class="field">
+                        <label class="form-label" for="new_surname">Επώνυμο <span class="req-mark">*</span></label>
+                        <input type="text" id="new_surname" name="surname" class="form-control" required>
                     </div>
                 </div>
 
-                <div class="form-row">
-                    <div class="form-group">
-                        <label class="form-label" for="new_email">Email Address</label>
+                <div class="form-grid">
+                    <div class="field">
+                        <label class="form-label" for="new_email">Email <span class="req-mark">*</span></label>
                         <input type="email" id="new_email" name="email" class="form-control" placeholder="convota@email.vlsi.gr" required>
                     </div>
-                    <div class="form-group">
-                        <label class="form-label" for="new_phone">Telephone (Optional)</label>
+                    <div class="field">
+                        <label class="form-label" for="new_phone">Τηλέφωνο (προαιρετικό)</label>
                         <input type="tel" id="new_phone" name="telephone" class="form-control" placeholder="+30 ...">
                     </div>
                 </div>
 
-                <button type="submit" class="btn btn-primary btn-sm" style="margin-top: 0.5rem;">
-                    Add Member & Send Welcome Email
-                </button>
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary">Προσθήκη &amp; αποστολή email</button>
+                </div>
             </form>
         </div>
     </div>
-</div>
+</section>
 
-<!-- 3. Shared Organization Access Key Management & Security Controls -->
-<div class="card">
+<!-- 3. Shared Access Key Management -->
+<section class="card">
     <div class="card-header">
-        <h3>🔑 Organization Access Key & Delegation Security</h3>
+        <h2>Κοινός κωδικός πρόσβασης φορέα</h2>
         <span class="badge <?= $org['hash_auth_enabled'] ? 'badge-success' : 'badge-danger' ?>">
-            Key Auth: <?= $org['hash_auth_enabled'] ? 'ENABLED' : 'DISABLED' ?>
+            <?= $org['hash_auth_enabled'] ? 'Ενεργός' : 'Ανενεργός' ?>
         </span>
     </div>
     <div class="card-body">
-        <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1rem;">
-            The Common Access Key is unique to <?= htmlspecialchars($org['name']) ?> and shared between delegation members. It functions as a shared login to self-manage this portal and select the participating voter.
+        <p class="form-text">
+            Αυτός ο κωδικός επιτρέπει σε οποιοδήποτε μέλος του φορέα «<?= htmlspecialchars($org['name']) ?>» να μπει γρήγορα στη σελίδα αυτή για να δηλώσει ποιος θα ψηφίσει. Μην τον μοιράζεστε εκτός του φορέα σας.
         </p>
 
-        <!-- Current Key Display -->
-        <div class="form-group">
-            <label class="form-label">Current Shared Organization Key</label>
-            <div style="display: flex; gap: 0.5rem;">
-                <input type="text" class="form-control" value="<?= htmlspecialchars($org['common_hash']) ?>" readonly style="font-family: monospace; background: #f8fafc;">
-                <button type="button" class="btn btn-secondary" data-copy="<?= htmlspecialchars($org['common_hash']) ?>">Copy Key</button>
+        <div class="field">
+            <label class="form-label" for="shared-key-input">Τρέχων κωδικός</label>
+            <div class="input-group">
+                <input id="shared-key-input" type="text" class="form-control" value="<?= htmlspecialchars($org['common_hash']) ?>" readonly style="font-family: monospace;">
+                <button type="button" class="btn btn-secondary" data-copy="<?= htmlspecialchars($org['common_hash']) ?>">Αντιγραφή κωδικού</button>
             </div>
         </div>
 
-        <?php
-            $keyDirectUrl = full_url('/member_login.sh&hash=' . urlencode($org['common_hash']));
-        ?>
-
-        <!-- Direct Login URL Display -->
-        <div class="form-group" style="margin-top: 1rem;">
-            <label class="form-label">Direct Delegation Access Link</label>
-            <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 0.4rem;">
-                You can use this access key directly via the following link:
-            </p>
-            <div style="display: flex; gap: 0.5rem;">
-                <input type="text" class="form-control" value="<?= htmlspecialchars($keyDirectUrl) ?>" readonly style="font-family: monospace; background: #f8fafc; font-size: 0.85rem;">
-                <button type="button" class="btn btn-secondary" data-copy="<?= htmlspecialchars($keyDirectUrl) ?>">Copy URL</button>
+        <?php $keyDirectUrl = full_url('/member_login.sh&hash=' . urlencode($org['common_hash'])); ?>
+        <div class="field">
+            <label class="form-label" for="shared-url-input">Έτοιμος σύνδεσμος εισόδου</label>
+            <div class="input-group">
+                <input id="shared-url-input" type="text" class="form-control" value="<?= htmlspecialchars($keyDirectUrl) ?>" readonly style="font-family: monospace;">
+                <button type="button" class="btn btn-secondary" data-copy="<?= htmlspecialchars($keyDirectUrl) ?>">Αντιγραφή συνδέσμου</button>
             </div>
         </div>
 
-        <!-- Security Action Buttons -->
-        <div style="display: flex; gap: 0.75rem; flex-wrap: wrap; margin-top: 1.25rem;">
-            <!-- Email Key to Members -->
-            <form action="<?= url('/organizations/email-hash') ?>" method="POST" style="display: inline;">
+        <div class="btn-row">
+            <form action="<?= url('/organizations/email-hash') ?>" method="POST">
                 <?= Csrf::field() ?>
-                <input type="hidden" name="organization_id" value="<?= $org['id'] ?>">
-                <button type="submit" class="btn btn-secondary">
-                    📧 Email Key to All Members
-                </button>
+                <input type="hidden" name="organization_id" value="<?= (int)$org['id'] ?>">
+                <button type="submit" class="btn btn-secondary">Αποστολή στα μέλη με email</button>
             </form>
 
-            <!-- Reinitialize / Rotate Key -->
-            <form action="<?= url('/organizations/rotate-hash') ?>" method="POST" style="display: inline;" onsubmit="return confirm('Rotate access key? The old key will be instantly invalidated and the new key emailed to all members.');">
+            <form action="<?= url('/organizations/rotate-hash') ?>" method="POST" onsubmit="return confirm('Να εκδοθεί νέος κωδικός; Ο παλιός θα σταματήσει να ισχύει αμέσως.');">
                 <?= Csrf::field() ?>
-                <input type="hidden" name="organization_id" value="<?= $org['id'] ?>">
-                <button type="submit" class="btn btn-warning">
-                    🔄 Reinitialize & Email New Key
-                </button>
+                <input type="hidden" name="organization_id" value="<?= (int)$org['id'] ?>">
+                <button type="submit" class="btn btn-warning">Έκδοση νέου κωδικού</button>
             </form>
 
-            <!-- Toggle Hash Auth -->
-            <form action="<?= url('/organizations/toggle-hash') ?>" method="POST" style="display: inline;">
+            <form action="<?= url('/organizations/toggle-hash') ?>" method="POST">
                 <?= Csrf::field() ?>
-                <input type="hidden" name="organization_id" value="<?= $org['id'] ?>">
+                <input type="hidden" name="organization_id" value="<?= (int)$org['id'] ?>">
                 <input type="hidden" name="enabled" value="<?= $org['hash_auth_enabled'] ? '0' : '1' ?>">
                 <button type="submit" class="btn <?= $org['hash_auth_enabled'] ? 'btn-danger' : 'btn-success' ?>">
-                    <?= $org['hash_auth_enabled'] ? 'Disable Key Authorization' : 'Enable Key Authorization' ?>
+                    <?= $org['hash_auth_enabled'] ? 'Απενεργοποίηση κωδικού' : 'Ενεργοποίηση κωδικού' ?>
                 </button>
             </form>
 
-            <!-- Toggle Email Alert on Key Use -->
-            <form action="<?= url('/organizations/toggle-email-alert') ?>" method="POST" style="display: inline;">
+            <form action="<?= url('/organizations/toggle-email-alert') ?>" method="POST">
                 <?= Csrf::field() ?>
-                <input type="hidden" name="organization_id" value="<?= $org['id'] ?>">
+                <input type="hidden" name="organization_id" value="<?= (int)$org['id'] ?>">
                 <input type="hidden" name="enabled" value="<?= $org['email_on_hash_login'] ? '0' : '1' ?>">
                 <button type="submit" class="btn btn-secondary">
-                    <?= $org['email_on_hash_login'] ? '🔔 Notify all members by email on login via key: ON' : '🔕 Notify all members by email on login via key: OFF' ?>
+                    <?= $org['email_on_hash_login'] ? 'Ειδοποίηση εισόδου: ΝΑΙ' : 'Ειδοποίηση εισόδου: ΟΧΙ' ?>
                 </button>
             </form>
         </div>
-
     </div>
-</div>
+</section>

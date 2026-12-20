@@ -1,181 +1,264 @@
 <?php
-use Convota\Security\Validator;
+$formatDateGr = static function (?string $date): string {
+    if (!$date) return '—';
+    if (preg_match('/^(\d{4})-(\d{2})-(\d{2})(?:\s+(\d{2}:\d{2}))?/', $date, $m)) {
+        return "{$m[3]}/{$m[2]}/{$m[1]}" . (!empty($m[4]) ? " {$m[4]}" : '');
+    }
+    return $date;
+};
 ?>
+
 <?php if (!empty($defaultPasswordWarning)): ?>
-    <div style="background: #fff3cd; color: #856404; border: 1px solid #ffeeba; border-radius: 8px; padding: 1rem 1.25rem; margin-bottom: 1.5rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem;">
+    <div class="alert alert-warning" role="alert">
         <div>
-            <strong>⚠️ Security Notice:</strong> You are currently logged in using the default administrative password. Please update your password immediately to protect your deployment.
+            <strong>Προσοχή ασφάλειας:</strong> Χρησιμοποιείτε ακόμη τον προεπιλεγμένο κωδικό διαχειριστή. Αλλάξτε τον άμεσα.
         </div>
-        <div>
-            <a href="<?= url('/auth/reset-password') ?>" class="btn btn-warning btn-sm" style="font-weight: bold;">Change Password</a>
-        </div>
+        <a href="<?= url('/auth/reset-password') ?>" class="btn btn-warning btn-sm">Αλλαγή κωδικού</a>
     </div>
 <?php endif; ?>
-<div style="margin-bottom: 2rem;">
-    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
-        <div>
-            <h1 style="font-size: 1.75rem; font-weight: 800; color: var(--primary);">Collective Assembly Dashboard</h1>
-            <p style="color: var(--text-muted); font-size: 0.95rem;">
-                General Assembly presence, dynamic quorum monitoring, and secure voting operations.
-            </p>
-        </div>
 
-        <?php if (!empty($isAdmin) || !empty($isPresident)): ?>
-            <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-                <a href="<?= url('/meetings/create') ?>" class="btn btn-primary btn-sm">➕ Schedule Meeting</a>
-                <a href="<?= url('/proposals/create') ?>" class="btn btn-success btn-sm">🗳️ New Proposal</a>
-                <a href="<?= url('/csv/import') ?>" class="btn btn-secondary btn-sm">📄 Import CSV</a>
-            </div>
-        <?php endif; ?>
+<div class="page-header">
+    <div>
+        <h1>Καλώς ήρθατε στη Γενική Συνέλευση</h1>
+        <p class="page-subtitle">
+            Επιβεβαιώστε την παρουσία σας, διαχειριστείτε εξουσιοδοτήσεις και ψηφίστε εύκολα με ασφάλεια.
+        </p>
     </div>
+
+    <?php if (!empty($isAdmin) || !empty($isPresident)): ?>
+        <div class="btn-row">
+            <a href="<?= url('/meetings/create') ?>" class="btn btn-primary">+ Νέα συνεδρίαση</a>
+            <a href="<?= url('/proposals/create') ?>" class="btn btn-success">+ Νέα ψηφοφορία</a>
+            <a href="<?= url('/proxies') ?>" class="btn btn-secondary">Εξουσιοδοτήσεις</a>
+        </div>
+    <?php elseif (empty($proxyAuth)): ?>
+        <div class="btn-row">
+            <a href="<?= url('/proxies') ?>" class="btn btn-primary">Παροχή Εξουσιοδότησης</a>
+        </div>
+    <?php endif; ?>
 </div>
+
+<!-- External Email Proxy Session Banner -->
+<?php if (!empty($proxyAuth)): ?>
+    <div class="help-box" style="margin-bottom: var(--s6); border-left-color: var(--success);">
+        <strong>Σύνδεση με Εξουσιοδότηση</strong>
+        <p>Εκπροσωπείτε τον φορέα <strong><?= htmlspecialchars($proxyAuth['grantor_org_name']) ?></strong> (<?= htmlspecialchars((string)$proxyAuth['voting_weight']) ?> ψήφος/οι). Μπορείτε να ψηφίσετε απευθείας στις ανοιχτές ψηφοφορίες παρακάτω.</p>
+    </div>
+<?php endif; ?>
+
+<!-- 3-Step Friendly Onboarding Guide (especially for non-IT users) -->
+<?php if (empty($proxyAuth)): ?>
+    <section aria-label="Οδηγός 3 βημάτων" class="step-guide">
+        <article class="step-card">
+            <div class="step-card__head">
+                <span class="step-num" aria-hidden="true">1</span>
+                <h3>Δηλώστε παρουσία</h3>
+            </div>
+            <p>Δείτε ποιος εκπροσωπεί τον φορέα σας στη σημερινή συνεδρίαση και ελέγξτε την απαρτία.</p>
+            <div class="card-actions">
+                <?php if (!empty($activeMeeting)): ?>
+                    <a href="<?= url('/meetings/presence?id=' . (int)$activeMeeting['id']) ?>" class="btn btn-secondary btn-sm">Παρουσίες &amp; Απαρτία</a>
+                <?php else: ?>
+                    <a href="<?= url('/meetings') ?>" class="btn btn-secondary btn-sm">Δείτε τις συνεδριάσεις</a>
+                <?php endif; ?>
+            </div>
+        </article>
+
+        <article class="step-card">
+            <div class="step-card__head">
+                <span class="step-num" aria-hidden="true">2</span>
+                <h3>Δεν μπορείτε να είστε εκεί;</h3>
+            </div>
+            <p>Δώστε εξουσιοδότηση σε άλλο μέλος ή σε email για μία συνεδρίαση ή για όλο το έτος.</p>
+            <div class="card-actions">
+                <a href="<?= url('/proxies') ?>" class="btn btn-secondary btn-sm">Παροχή Εξουσιοδότησης</a>
+            </div>
+        </article>
+
+        <article class="step-card">
+            <div class="step-card__head">
+                <span class="step-num" aria-hidden="true">3</span>
+                <h3>Ψηφίστε με ένα κλικ</h3>
+            </div>
+            <p>Όταν ανοίξει μια ψηφοφορία, εμφανίζεται παρακάτω. Η ψήφος σας μετράει μαζί με τυχόν εξουσιοδοτήσεις.</p>
+            <div class="card-actions">
+                <a href="<?= url('/proposals') ?>" class="btn btn-secondary btn-sm">Όλες οι ψηφοφορίες</a>
+            </div>
+        </article>
+    </section>
+<?php endif; ?>
 
 <!-- Active Meeting Dynamic Quorum Banner -->
 <?php if (!empty($activeMeeting) && !empty($quorumData)): ?>
-    <div id="live-quorum-monitor" data-meeting-id="<?= (int)$activeMeeting['id'] ?>" class="quorum-banner <?= $quorumData['is_quorum_reached'] ? 'met' : 'unmet' ?>" style="display: flex; flex-direction: column; gap: 0.5rem;">
-        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;">
-            <div>
-                <span class="badge <?= $quorumData['is_quorum_reached'] ? 'badge-success' : 'badge-warning' ?>" style="margin-right: 0.5rem;">
-                    <?= $quorumData['is_quorum_reached'] ? 'QUORUM REACHED' : 'QUORUM PENDING' ?>
+    <div id="live-quorum-monitor" data-meeting-id="<?= (int)$activeMeeting['id'] ?>" class="quorum-banner <?= $quorumData['is_quorum_reached'] ? 'met' : 'unmet' ?>">
+        <div class="cluster cluster--between">
+            <div class="cluster">
+                <span class="badge <?= $quorumData['is_quorum_reached'] ? 'badge-success' : 'badge-warning' ?>">
+                    <?= $quorumData['is_quorum_reached'] ? '✓ Υπάρχει απαρτία' : 'Εκκρεμεί απαρτία' ?>
                 </span>
-                <strong>Active Meeting:</strong> <?= htmlspecialchars($activeMeeting['title']) ?>
+                <strong>Ενεργή συνεδρίαση: <?= htmlspecialchars($activeMeeting['title']) ?></strong>
             </div>
-            <div>
-                <a href="<?= url('/meetings/presence?id=' . (int)$activeMeeting['id']) ?>" class="btn btn-secondary btn-sm">Live Presence & Roll-Call →</a>
-            </div>
+            <a href="<?= url('/meetings/presence?id=' . (int)$activeMeeting['id']) ?>" class="btn btn-secondary btn-sm">Προβολή παρουσιών →</a>
         </div>
 
-
-        <div style="font-size: 1.1rem; font-weight: 700; color: var(--primary); margin-top: 0.25rem;">
+        <div style="font-size: 1.08rem; font-weight: 700; color: var(--primary);">
             <span id="quorum-banner-message"><?= htmlspecialchars($quorumData['status_message']) ?></span>
         </div>
 
-        <div class="progress-bar-container">
-            <div id="quorum-progress-bar" class="progress-bar <?= $quorumData['is_quorum_reached'] ? 'success' : 'warning' ?>" style="width: <?= $quorumData['attendance_percentage'] ?>%;"></div>
+        <div class="progress-bar-container" aria-label="Ποσοστό απαρτίας">
+            <div id="quorum-progress-bar" class="progress-bar <?= $quorumData['is_quorum_reached'] ? 'success' : 'warning' ?>" style="width: <?= (float)$quorumData['attendance_percentage'] ?>%;"></div>
         </div>
     </div>
 <?php endif; ?>
 
-<!-- Organization Delegation Status Box (for delegates) -->
-<?php if (!empty($currentOrg)): ?>
-    <div class="card" style="border-left: 4px solid var(--accent);">
+<!-- Organization Delegation Status & Active Proxy Summary -->
+<?php if (!empty($currentOrg) && empty($proxyAuth)): ?>
+    <section class="card" style="border-left: 4px solid var(--accent);">
         <div class="card-header">
-            <h3>Delegation: <?= htmlspecialchars($currentOrg['name']) ?></h3>
-            <div>
-                <span class="badge badge-info">Weight: <?= htmlspecialchars((string)$currentOrg['voting_weight']) ?> <?= $currentOrg['voting_weight'] == 1 ? 'Vote' : 'Votes' ?></span>
+            <h2>Ο φορέας μου: <?= htmlspecialchars($currentOrg['name']) ?></h2>
+            <div class="cluster">
+                <?php
+                    $ownW = $currentOrg['is_observer'] ? 0.0 : (float)$currentOrg['voting_weight'];
+                    $pxW = !empty($effectiveWeight) ? (float)$effectiveWeight['proxy_weight'] : 0.0;
+                    $totW = $ownW + $pxW;
+                ?>
+                <span class="badge badge-info">
+                    <?= $pxW > 0 ? "Σύνολο: {$totW} ψήφοι ({$ownW} + {$pxW} από εξουσιοδότηση)" : "Βάρος: {$ownW} " . ($ownW == 1.0 ? 'ψήφος' : 'ψήφοι') ?>
+                </span>
                 <?php if ($currentOrg['is_observer']): ?>
-                    <span class="badge badge-warning">Observer</span>
+                    <span class="badge badge-warning">Παρατηρητής</span>
                 <?php endif; ?>
                 <?php if ($currentOrg['is_president']): ?>
-                    <span class="badge badge-president">President Organization</span>
+                    <span class="badge badge-president">Προεδρεύων φορέας</span>
                 <?php endif; ?>
             </div>
         </div>
         <div class="card-body">
-            <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 0.75rem;">
-                The vote belongs to the organization; the designated representative exercises that vote during assembly sessions.
+            <?php if (!empty($outgoingProxy)): ?>
+                <div class="alert alert-warning" style="margin-bottom: 0;">
+                    <span>
+                        <strong>Ενεργή εξουσιοδότηση:</strong> Έχετε δώσει την ψήφο σας στον/στην <strong><?= htmlspecialchars($outgoingProxy['proxy_name'] ?: $outgoingProxy['proxy_email']) ?></strong>. Για να ψηφίσετε αυτοπροσώπως, πρέπει πρώτα να την αποσύρετε.
+                    </span>
+                    <a href="<?= url('/proxies') ?>" class="btn btn-secondary btn-sm">Διαχείριση</a>
+                </div>
+            <?php endif; ?>
+
+            <?php if (!empty($incomingProxies)): ?>
+                <div class="alert alert-success" style="margin-bottom: 0;">
+                    <span>
+                        <strong>Έχετε λάβει <?= count($incomingProxies) ?> <?= count($incomingProxies) === 1 ? 'εξουσιοδότηση' : 'εξουσιοδοτήσεις' ?>:</strong>
+                        Όταν ψηφίζετε, προστίθενται αυτόματα οι ψήφοι από:
+                        <strong><?= htmlspecialchars(implode(', ', array_column($incomingProxies, 'grantor_org_name'))) ?></strong>.
+                    </span>
+                    <a href="<?= url('/proxies') ?>" class="btn btn-secondary btn-sm">Λεπτομέρειες</a>
+                </div>
+            <?php endif; ?>
+
+            <p style="color: var(--text-muted); font-size: 0.92rem;">
+                Η ψήφος ανήκει στον φορέα. Ο ορισμένος εκπρόσωπος ψηφίζει εκ μέρους του στη συνεδρίαση.
             </p>
-            <div style="display: flex; gap: 0.75rem; align-items: center;">
-                <a href="<?= url('/organizations/portal') ?>" class="btn btn-primary btn-sm">Manage Delegation Roster & Shared Key →</a>
+            <div class="btn-row">
+                <a href="<?= url('/organizations/portal') ?>" class="btn btn-primary btn-sm">Διαχείριση μελών &amp; κωδικού</a>
+                <a href="<?= url('/proxies') ?>" class="btn btn-secondary btn-sm">Εξουσιοδοτήσεις</a>
             </div>
         </div>
-    </div>
+    </section>
 <?php endif; ?>
 
 <!-- Active Open Proposals -->
-<div class="card">
+<section class="card">
     <div class="card-header">
-        <h2>🗳️ Active Open Proposals & Elections</h2>
-        <span class="badge badge-success"><?= count($openProposals) ?> OPEN NOW</span>
+        <h2>Ανοιχτές ψηφοφορίες</h2>
+        <span class="badge badge-success"><?= count($openProposals) ?> ενεργές</span>
     </div>
-    <div class="card-body" style="padding: 0;">
+    <div class="card-body card-body--flush">
         <?php if (empty($openProposals)): ?>
-            <div style="padding: 2rem; text-align: center; color: var(--text-muted);">
-                There are currently no open proposals accepting ballots.
+            <div class="empty-state">
+                <span class="empty-state__icon" aria-hidden="true">🗳️</span>
+                <div class="empty-state__title">Δεν υπάρχει ανοιχτή ψηφοφορία αυτή τη στιγμή</div>
+                <p>Μόλις ο Πρόεδρος ανοίξει μια ψηφοφορία, θα εμφανιστεί εδώ για να συμμετάσχετε.</p>
+                <?php if (!empty($isAdmin) || !empty($isPresident)): ?>
+                    <a href="<?= url('/proposals/create') ?>" class="btn btn-success btn-sm">+ Δημιουργία ψηφοφορίας</a>
+                <?php endif; ?>
             </div>
         <?php else: ?>
-            <div class="table-responsive">
-                <table class="table">
-                    <thead>
+            <table class="table table--stack">
+                <thead>
+                    <tr>
+                        <th>Θέμα ψηφοφορίας</th>
+                        <th>Τύπος</th>
+                        <th>Συμμετοχή</th>
+                        <th>Ο φορέας σας</th>
+                        <th class="actions-cell">Ενέργεια</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($openProposals as $p): ?>
                         <tr>
-                            <th>Proposal Title</th>
-                            <th>Mode</th>
-                            <th>Timing</th>
-                            <th>Participation</th>
-                            <th>Your Delegation</th>
-                            <th style="text-align: right;">Action</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <?php foreach ($openProposals as $p): ?>
-                            <tr>
-                                <td>
-                                    <strong><?= htmlspecialchars($p['title']) ?></strong>
-                                    <?php if ($p['description']): ?>
-                                        <div style="font-size: 0.8rem; color: var(--text-muted);"><?= htmlspecialchars(substr($p['description'], 0, 90)) ?>...</div>
-                                    <?php endif; ?>
-                                </td>
-                                <td>
-                                    <span class="badge <?= $p['is_secret'] ? 'badge-primary' : 'badge-info' ?>">
-                                        <?= $p['is_secret'] ? '🔒 Secret Ballot' : '📢 Open Roll-Call' ?>
-                                    </span>
-                                </td>
-                                <td>
-                                    <?= htmlspecialchars(ucfirst($p['timing_mode'])) ?>
-                                    <?php if ($p['timing_mode'] === 'scheduled'): ?>
-                                        <div style="font-size: 0.75rem; color: var(--text-muted);">Until: <?= htmlspecialchars((string)$p['end_time']) ?></div>
-                                    <?php endif; ?>
-                                </td>
-                                <td>
-                                    <span style="font-weight: 600;"><?= $p['votes_cast'] ?> of <?= $p['eligible_voters'] ?></span> voted
-                                </td>
-                                <td>
+                            <td data-label="Θέμα">
+                                <strong><?= htmlspecialchars($p['title']) ?></strong>
+                                <?php if (!empty($p['description'])): ?>
+                                    <div class="form-text"><?= htmlspecialchars(mb_substr((string)$p['description'], 0, 100, 'UTF-8')) ?><?= mb_strlen((string)$p['description'], 'UTF-8') > 100 ? '…' : '' ?></div>
+                                <?php endif; ?>
+                                <?php if ($p['timing_mode'] === 'scheduled' && !empty($p['end_time'])): ?>
+                                    <div class="form-text">Λήξη: <?= htmlspecialchars($formatDateGr((string)$p['end_time'])) ?></div>
+                                <?php endif; ?>
+                            </td>
+                            <td data-label="Τύπος">
+                                <span class="badge <?= $p['is_secret'] ? 'badge-primary' : 'badge-info' ?>">
+                                    <?= $p['is_secret'] ? 'Μυστική' : 'Ονομαστική' ?>
+                                </span>
+                            </td>
+                            <td data-label="Συμμετοχή">
+                                <strong><?= (int)$p['votes_cast'] ?> από <?= (int)$p['eligible_voters'] ?></strong> φορείς ψήφισαν
+                            </td>
+                            <td data-label="Κατάσταση">
+                                <?php if ($p['has_voted']): ?>
+                                    <span class="badge badge-success">✓ Ψηφίσατε</span>
+                                    <div class="form-text">Από: <?= htmlspecialchars((string)$p['voted_by']) ?></div>
+                                <?php else: ?>
+                                    <span class="badge badge-warning">Εκκρεμεί ψήφος</span>
+                                <?php endif; ?>
+                            </td>
+                            <td data-label="Ενέργεια" class="actions-cell">
+                                <div class="btn-row">
                                     <?php if ($p['has_voted']): ?>
-                                        <span class="badge badge-success">✓ Voted</span>
-                                        <div style="font-size: 0.75rem; color: var(--text-muted);">By: <?= htmlspecialchars($p['voted_by']) ?></div>
+                                        <a href="<?= url('/proposals/monitor?id=' . (int)$p['id']) ?>" class="btn btn-secondary btn-sm">Παρακολούθηση</a>
                                     <?php else: ?>
-                                        <span class="badge badge-warning">Pending Ballot</span>
-                                    <?php endif; ?>
-                                </td>
-                                <td style="text-align: right;">
-                                    <?php if ($p['has_voted']): ?>
-                                        <a href="<?= url('/proposals/monitor?id=' . $p['id']) ?>" class="btn btn-secondary btn-sm">Monitor</a>
-                                    <?php else: ?>
-                                        <a href="<?= url('/proposals/vote?id=' . $p['id']) ?>" class="btn btn-success btn-sm">Cast Vote →</a>
+                                        <a href="<?= url('/proposals/vote?id=' . (int)$p['id']) ?>" class="btn btn-success btn-sm">Ψηφίστε →</a>
                                     <?php endif; ?>
 
                                     <?php if (!empty($isAdmin) || !empty($isPresident)): ?>
-                                        <a href="<?= url('/proposals/monitor?id=' . $p['id']) ?>" class="btn btn-secondary btn-sm">Presidium Console</a>
+                                        <a href="<?= url('/proposals/monitor?id=' . (int)$p['id']) ?>" class="btn btn-secondary btn-sm">Διαχείριση</a>
                                     <?php endif; ?>
-                                </td>
-                            </tr>
-                        <?php endforeach; ?>
-                    </tbody>
-                </table>
-            </div>
+                                </div>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
         <?php endif; ?>
     </div>
-</div>
-
+</section>
 
 <!-- Collective Overview Stats (Admin & President) -->
 <?php if (!empty($isAdmin) || !empty($isPresident)): ?>
-    <div class="grid-stats">
+    <section class="grid-stats" aria-label="Σύνοψη συνέλευσης">
         <div class="stat-box">
-            <div class="title">Total Organizations</div>
-            <div class="value"><?= $stats['total_orgs'] ?></div>
+            <div class="title">Σύνολο φορέων</div>
+            <div class="value"><?= (int)$stats['total_orgs'] ?></div>
         </div>
         <div class="stat-box">
-            <div class="title">Voting Organizations</div>
-            <div class="value"><?= $stats['voting_orgs'] ?></div>
+            <div class="title">Φορείς με ψήφο</div>
+            <div class="value"><?= (int)$stats['voting_orgs'] ?></div>
         </div>
         <div class="stat-box">
-            <div class="title">Observer Organizations</div>
-            <div class="value"><?= $stats['observer_orgs'] ?></div>
+            <div class="title">Ενεργές εξουσιοδοτήσεις</div>
+            <div class="value"><?= (int)($stats['active_proxies'] ?? 0) ?></div>
         </div>
         <div class="stat-box">
-            <div class="title">Registered Delegates</div>
-            <div class="value"><?= $stats['total_members'] ?></div>
+            <div class="title">Εγγεγραμμένα μέλη</div>
+            <div class="value"><?= (int)$stats['total_members'] ?></div>
         </div>
-    </div>
+    </section>
 <?php endif; ?>

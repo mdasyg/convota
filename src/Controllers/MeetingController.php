@@ -227,7 +227,7 @@ class MeetingController
 
         // Fetch active organizations that have NOT marked presence (is_present is null or 0)
         $sql = "
-            SELECT o.id, o.name, o.common_hash, o.common_hash_enabled
+            SELECT o.id, o.name, o.common_hash, o.hash_auth_enabled
             FROM organizations o
             LEFT JOIN meeting_presence p ON p.organization_id = o.id AND p.meeting_id = ?
             WHERE o.status = 'active' AND (p.is_present IS NULL OR p.is_present = 0)
@@ -250,7 +250,7 @@ class MeetingController
 
         $totalEmailsSent = 0;
         $orgCount = 0;
-        $actorUserId = $this->app->getAuth()->getUserId();
+        $actorUserId = $this->app->getAuth()->user()['id'] ?? null;
 
         foreach ($unconfiguredOrgs as $org) {
             $members = $this->app->getDb()->fetchAll("
@@ -269,7 +269,7 @@ class MeetingController
 
             $presenceUrl = \Convota\App::fullUrl("/meetings/presence?id={$meetingId}");
             $directKeyUrl = '';
-            if (!empty($org['common_hash']) && !empty($org['common_hash_enabled'])) {
+            if (!empty($org['common_hash']) && !empty($org['hash_auth_enabled'])) {
                 $directKeyUrl = \Convota\App::fullUrl('/member_login.sh&hash=' . urlencode($org['common_hash']));
             }
 

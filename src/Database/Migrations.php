@@ -21,6 +21,7 @@ class Migrations
     {
         $this->createMigrationTable();
         $this->runInitialMigration();
+        $this->runProxyAuthorizationsMigration();
     }
 
     private function createMigrationTable(): void
@@ -238,6 +239,66 @@ class Migrations
                     last_attempt_at INTEGER NOT NULL
                 )
             ");
+
+            $this->markMigrated($name);
+            $this->db->commit();
+        } catch (\Throwable $e) {
+            $this->db->rollBack();
+            throw $e;
+        }
+    }
+
+    private function runProxyAuthorizationsMigration(): void
+    {
+        $name = '002_proxy_authorizations';
+        if ($this->isMigrated($name)) {
+            return;
+        }
+
+        $this->db->beginTransactionImmediate();
+
+        try {
+            $this->db->query("
+                CREATE TABLE IF NOT EXISTS proxy_authorizations (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    grantor_organization_id INTEGER NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+                    grantor_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+                    proxy_type TEXT NOT NULL CHECK (proxy_type IN ('member', 'email')),
+                    proxy_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+                    proxy_organization_id INTEGER REFERENCES organizations(id) ON DELETE SET NULL,
+                    proxy_email TEXT,
+                    proxy_name TEXT,
+                    proxy_token_hash TEXT UNIQUE,
+                    scope_type TEXT NOT NULL CHECK (scope_type IN ('meeting', 'date_range')),
+                    meeting_id INTEGER REFERENCES meetings(id) ON DELETE CASCADE,
+                    valid_from DATE,
+                    valid_until DATE,
+                    status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'revoked', 'expired')),
+                    authorization_source TEXT NOT NULL DEFAULT 'member_self' CHECK (authorization_source IN ('member_self', 'president', 'admin_secretary')),
+                    reference_note TEXT,
+                    created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+                    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    revoked_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+                    revoked_at DATETIME,
+                    revoke_reason TEXT
+                )
+            ");
+
+            $this->db->query("CREATE INDEX IF NOT EXISTS idx_proxy_grantor ON proxy_authorizations(grantor_organization_id, status)");
+            $this->db->query("CREATE INDEX IF NOT EXISTS idx_proxy_holder_org ON proxy_authorizations(proxy_organization_id, status)");
+            $this->db->query("CREATE INDEX IF NOT EXISTS idx_proxy_holder_user ON proxy_authorizations(proxy_user_id, status)");
+            $this->db->query("CREATE INDEX IF NOT EXISTS idx_proxy_meeting ON proxy_authorizations(meeting_id, status)");
+
+            // Safely add nullable proxy tracking columns to vote_participation
+            $cols = $this->db->fetchAll("PRAGMA table_info(vote_participation)");
+            $colNames = array_column($cols, 'name');
+
+            if (!in_array('via_proxy', $colNames, true)) {
+                $this->db->query("ALTER TABLE vote_participation ADD COLUMN via_proxy INTEGER NOT NULL DEFAULT 0");
+            }
+            if (!in_array('proxy_authorization_id', $colNames, true)) {
+                $this->db->query("ALTER TABLE vote_participation ADD COLUMN proxy_authorization_id INTEGER REFERENCES proxy_authorizations(id) ON DELETE SET NULL");
+            }
 
             $this->markMigrated($name);
             $this->db->commit();

@@ -26,11 +26,13 @@ class DashboardController
     {
         $user = $this->app->getAuth()->user();
         $orgAuth = $_SESSION['convota_org_auth'] ?? null;
+        $proxyAuth = $_SESSION['convota_proxy_auth'] ?? null;
 
         $db = $this->app->getDb();
         $meetingModel = new Meeting($db, $this->app->getAudit());
         $proposalModel = new Proposal($db, $this->app->getAudit(), $this->app->getMailer());
         $orgModel = new Organization($db, $this->app->getAudit(), $this->app->getMailer());
+        $proxyModel = new \Convota\Models\ProxyAuthorization($db, $this->app->getAudit(), $this->app->getMailer());
         $quorumService = new QuorumService($db);
         $votingService = new VotingService($db, $this->app->getAudit(), $this->app->getMailer());
 
@@ -54,17 +56,30 @@ class DashboardController
             ORDER BY p.id DESC
         ");
 
-        // 3. User / Organization Specific Context
+        // 3. User / Organization / External Proxy Context
         $currentOrgId = null;
         $currentOrg = null;
+        $incomingProxies = [];
+        $outgoingProxy = null;
+        $effectiveWeight = null;
+        $activeMeetingId = $activeMeeting ? (int)$activeMeeting['id'] : null;
+        $refDate = $proxyModel->resolveReferenceDate($activeMeetingId);
+
         if ($user && $user['organization_id']) {
             $currentOrgId = (int)$user['organization_id'];
         } elseif ($orgAuth) {
             $currentOrgId = (int)$orgAuth['organization_id'];
+        } elseif ($proxyAuth) {
+            $currentOrgId = (int)$proxyAuth['grantor_organization_id'];
         }
 
         if ($currentOrgId) {
             $currentOrg = $orgModel->getWithMembers($currentOrgId);
+            if (!$proxyAuth) {
+                $effectiveWeight = $proxyModel->getEffectiveWeightForOrg($currentOrgId, $activeMeetingId, $refDate);
+                $incomingProxies = $effectiveWeight['incoming_proxies'];
+                $outgoingProxy = $proxyModel->getActiveOutgoingProxyForOrg($currentOrgId, $activeMeetingId, $refDate);
+            }
         }
 
         // Attach voting status for current organization to open proposals
@@ -94,17 +109,19 @@ class DashboardController
             'voting_orgs' => (int)$db->fetchColumn("SELECT COUNT(*) FROM organizations WHERE status = 'active' AND is_observer = 0"),
             'observer_orgs' => (int)$db->fetchColumn("SELECT COUNT(*) FROM organizations WHERE status = 'active' AND is_observer = 1"),
             'president_org' => $db->fetch("SELECT id, name, short_name FROM organizations WHERE is_president = 1"),
-            'total_members' => (int)$db->fetchColumn("SELECT COUNT(*) FROM users WHERE is_active = 1 AND system_role != 'admin'")
+            'total_members' => (int)$db->fetchColumn("SELECT COUNT(*) FROM users WHERE is_active = 1 AND system_role != 'admin'"),
+            'active_proxies' => (int)$db->fetchColumn("SELECT COUNT(*) FROM proxy_authorizations WHERE status = 'active'")
         ];
 
         // 5. Recent Proposals
         $recentProposals = $proposalModel->getAll();
 
-        // 6. Security Audit: Check for active default admin password
+        // 6. Security Audit: Check for active default admin password (only via env var, no plaintext secret in source)
         $defaultPasswordWarning = false;
-        if ($isAdmin && $user) {
+        $configuredDefaultAdmin = getenv('CONVOTA_ADMIN_PASSWORD') ?: '';
+        if ($isAdmin && $user && $configuredDefaultAdmin !== '') {
             $userRow = $db->fetch("SELECT password_hash FROM users WHERE id = ?", [(int)$user['id']]);
-            if ($userRow && !empty($userRow['password_hash']) && password_verify('AdminConvota2026!', $userRow['password_hash'])) {
+            if ($userRow && !empty($userRow['password_hash']) && password_verify($configuredDefaultAdmin, $userRow['password_hash'])) {
                 $defaultPasswordWarning = true;
             }
         }
@@ -118,6 +135,10 @@ class DashboardController
             'openProposals' => $openProposals,
             'recentProposals' => $recentProposals,
             'currentOrg' => $currentOrg,
+            'effectiveWeight' => $effectiveWeight,
+            'incomingProxies' => $incomingProxies,
+            'outgoingProxy' => $outgoingProxy,
+            'proxyAuth' => $proxyAuth,
             'stats' => $stats
         ]);
     }

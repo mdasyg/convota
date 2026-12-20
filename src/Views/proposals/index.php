@@ -1,89 +1,86 @@
-<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
+<div class="page-header">
     <div>
-        <h1 style="font-size: 1.5rem; font-weight: 700;">Proposals & Elections</h1>
-        <p style="color: var(--text-muted); font-size: 0.9rem;">
-            Resolutions, motions, and electoral procedures of the General Assembly.
+        <h1>Ψηφοφορίες &amp; Εκλογές</h1>
+        <p class="page-subtitle">
+            Όλα τα θέματα προς ψήφιση, παρακολούθηση συμμετοχής και αποτελέσματα.
         </p>
     </div>
     <?php if (!empty($isAdmin) || !empty($isPresident)): ?>
-        <a href="<?= url('/proposals/create') ?>" class="btn btn-success btn-sm">➕ Create Proposal / Election</a>
+        <div class="btn-row">
+            <a href="<?= url('/proposals/create') ?>" class="btn btn-success">+ Νέα ψηφοφορία</a>
+        </div>
     <?php endif; ?>
-
 </div>
 
-<div class="card">
-    <div class="table-responsive">
-        <table class="table">
-            <thead>
-                <tr>
-                    <th>Proposal</th>
-                    <th>Ballot Type</th>
-                    <th>Timing Mode</th>
-                    <th>Status</th>
-                    <th>Participation</th>
-                    <th style="text-align: right;">Actions</th>
-                </tr>
-            </thead>
-            <tbody>
-                <?php if (empty($proposals)): ?>
+<section class="card">
+    <div class="card-body card-body--flush">
+        <?php if (empty($proposals)): ?>
+            <div class="empty-state">
+                <span class="empty-state__icon" aria-hidden="true">🗳️</span>
+                <div class="empty-state__title">Δεν υπάρχουν ψηφοφορίες ακόμη</div>
+                <p>Μόλις δημιουργηθεί ένα θέμα προς ψήφιση, θα εμφανιστεί εδώ.</p>
+                <?php if (!empty($isAdmin) || !empty($isPresident)): ?>
+                    <a href="<?= url('/proposals/create') ?>" class="btn btn-success btn-sm">+ Νέα ψηφοφορία</a>
+                <?php endif; ?>
+            </div>
+        <?php else: ?>
+            <table class="table table--stack">
+                <thead>
                     <tr>
-                        <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 2rem;">
-                            No proposals created yet.
-                        </td>
+                        <th>Θέμα ψηφοφορίας</th>
+                        <th>Τύπος</th>
+                        <th>Κατάσταση</th>
+                        <th>Συμμετοχή</th>
+                        <th class="actions-cell">Ενέργειες</th>
                     </tr>
-                <?php else: ?>
+                </thead>
+                <tbody>
                     <?php foreach ($proposals as $p): ?>
+                        <?php
+                            $statusLabel = match ($p['status']) {
+                                'open' => 'Ανοιχτή',
+                                'paused' => 'Σε παύση',
+                                'closed' => 'Έκλεισε',
+                                'archived' => 'Αρχειοθετημένη',
+                                default => 'Πρόχειρη'
+                            };
+                            $badgeClass = match ($p['status']) {
+                                'open' => 'badge-success',
+                                'closed' => 'badge-danger',
+                                'paused' => 'badge-warning',
+                                default => 'badge-secondary'
+                            };
+                        ?>
                         <tr>
-                            <td>
+                            <td data-label="Θέμα">
                                 <strong><?= htmlspecialchars($p['title']) ?></strong>
-                                <?php if ($p['description']): ?>
-                                    <div style="font-size: 0.8rem; color: var(--text-muted);"><?= htmlspecialchars(substr($p['description'], 0, 85)) ?>...</div>
+                                <?php if (!empty($p['description'])): ?>
+                                    <div class="form-text"><?= htmlspecialchars(mb_substr((string)$p['description'], 0, 90, 'UTF-8')) ?></div>
                                 <?php endif; ?>
                             </td>
-                            <td>
+                            <td data-label="Τύπος">
                                 <span class="badge <?= $p['is_secret'] ? 'badge-primary' : 'badge-info' ?>">
-                                    <?= $p['is_secret'] ? '🔒 Secret' : '📢 Open' ?>
-                                </span>
-                                <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.2rem;">
-                                    <?= htmlspecialchars(str_replace('_', ' ', $p['voting_type'])) ?>
-                                </div>
-                            </td>
-                            <td>
-                                <?= htmlspecialchars(ucfirst($p['timing_mode'])) ?>
-                                <?php if ($p['timing_mode'] === 'scheduled'): ?>
-                                    <div style="font-size: 0.75rem; color: var(--text-muted);">
-                                        <?= htmlspecialchars((string)$p['start_time']) ?> — <?= htmlspecialchars((string)$p['end_time']) ?>
-                                    </div>
-                                <?php endif; ?>
-                            </td>
-                            <td>
-                                <span class="badge badge-<?= $p['status'] === 'open' ? 'success' : ($p['status'] === 'closed' ? 'danger' : 'secondary') ?>">
-                                    <?= htmlspecialchars(strtoupper($p['status'])) ?>
+                                    <?= $p['is_secret'] ? 'Μυστική' : 'Ονομαστική' ?>
                                 </span>
                             </td>
-                            <td>
-                                <strong><?= $p['votes_cast'] ?> of <?= $p['eligible_voters'] ?></strong> voted
-                            </td>
-                            <td style="text-align: right;">
-                                <div style="display: inline-flex; gap: 0.35rem;">
+                            <td data-label="Κατάσταση"><span class="badge <?= $badgeClass ?>"><?= htmlspecialchars($statusLabel) ?></span></td>
+                            <td data-label="Συμμετοχή"><strong><?= (int)$p['votes_cast'] ?> από <?= (int)$p['eligible_voters'] ?></strong></td>
+                            <td data-label="Ενέργειες" class="actions-cell">
+                                <div class="btn-row">
                                     <?php if ($p['status'] === 'open'): ?>
-                                        <a href="<?= url('/proposals/vote?id=' . $p['id']) ?>" class="btn btn-success btn-sm">Vote</a>
+                                        <a href="<?= url('/proposals/vote?id=' . (int)$p['id']) ?>" class="btn btn-success btn-sm">Ψηφίστε</a>
                                     <?php endif; ?>
-
-                                    <a href="<?= url('/proposals/monitor?id=' . $p['id']) ?>" class="btn btn-secondary btn-sm">Monitor</a>
-
+                                    <a href="<?= url('/proposals/monitor?id=' . (int)$p['id']) ?>" class="btn btn-secondary btn-sm">Παρακολούθηση</a>
                                     <?php if (in_array($p['status'], ['closed', 'archived'], true)): ?>
-                                        <a href="<?= url('/proposals/results?id=' . $p['id']) ?>" class="btn btn-primary btn-sm">Results</a>
+                                        <a href="<?= url('/proposals/results?id=' . (int)$p['id']) ?>" class="btn btn-primary btn-sm">Αποτελέσματα</a>
                                     <?php endif; ?>
-
-                                    <a href="<?= url('/proposals/projector?id=' . $p['id']) ?>" target="_blank" class="btn btn-secondary btn-sm" title="Open Hall Projector View">📽️ Projector</a>
+                                    <a href="<?= url('/proposals/projector?id=' . (int)$p['id']) ?>" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">Οθόνη αίθουσας</a>
                                 </div>
-
                             </td>
                         </tr>
                     <?php endforeach; ?>
-                <?php endif; ?>
-            </tbody>
-        </table>
+                </tbody>
+            </table>
+        <?php endif; ?>
     </div>
-</div>
+</section>

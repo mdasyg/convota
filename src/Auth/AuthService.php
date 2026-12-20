@@ -38,7 +38,7 @@ class AuthService
             @ini_set('session.use_only_cookies', '1');
             @ini_set('session.cookie_httponly', '1');
 
-            $isHttps = !empty($_SERVER['HTTPS']) && strtolower((string)$_SERVER['HTTPS']) !== 'off';
+            $isHttps = \Convota\Security\SecurityHeaders::isHttps();
             $samesite = $this->securityConfig['cookie_samesite'] ?? 'Strict';
 
             @session_set_cookie_params([

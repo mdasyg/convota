@@ -32,8 +32,8 @@ class Seeder
         $this->db->beginTransactionImmediate();
 
         try {
-            // 1. Create Super Admin (supporting custom environment override)
-            $rawAdminPass = getenv('CONVOTA_ADMIN_PASSWORD') ?: 'AdminConvota2026!';
+            // 1. Create Super Admin (strictly from CONVOTA_ADMIN_PASSWORD env var; CSPRNG fallback if unset)
+            $rawAdminPass = getenv('CONVOTA_ADMIN_PASSWORD') ?: bin2hex(random_bytes(16));
             $adminPass = AuthService::hashPassword($rawAdminPass);
             $this->db->execute("
                 INSERT INTO users (email, password_hash, name, surname, telephone, system_role, is_active)
@@ -95,7 +95,7 @@ class Seeder
                 ]
             ];
 
-            $rawMemberPass = getenv('CONVOTA_MEMBER_PASSWORD') ?: 'MemberPassword2026!';
+            $rawMemberPass = getenv('CONVOTA_MEMBER_PASSWORD') ?: bin2hex(random_bytes(16));
             $defaultPass = AuthService::hashPassword($rawMemberPass);
 
             foreach ($orgs as $orgData) {

@@ -125,19 +125,27 @@ php -S 0.0.0.0:8000 -t public/
 
 #### Υπερ-Διαχειριστής (Super Administrator):
 - **Email:** `adminconvota@email.vlsi.gr`
-- **Κωδικός:** `AdminConvota2026!` (παραμετροποιήσιμος μέσω της μεταβλητής περιβάλλοντος `CONVOTA_ADMIN_PASSWORD`)
+- **Κωδικός:** Φυλάσσεται στο `/projects/LLM.Minas.ToolsMethods/.secrets.env` (`$CONVOTA_ADMIN_PASSWORD`)
 
 #### Ενδεικτικοί Οργανισμοί-Μέλη:
 - **Πανεπιστήμιο Δυτικής Μακεδονίας (UOWM)** (Προεδρεύων Οργανισμός, 1 Ψήφος)
-  - Τακτικός Εκπρόσωπος: `convota@email.vlsi.gr` (Μηνάς Δασυγένης) / `MemberPassword2026!`
+  - Τακτικός Εκπρόσωπος: `convota@email.vlsi.gr` (Μηνάς Δασυγένης) / `$CONVOTA_MEMBER_PASSWORD`
   - Αναπληρωτής: `convota@email.vlsi.gr` (Κωνσταντίνος Μπακούλας)
 - **European Open Research Network (EORN)** (1 Ψήφος)
-  - Τακτικός Εκπρόσωπος: `convota@email.vlsi.gr` (Elena Rostova) / `MemberPassword2026!`
+  - Τακτικός Εκπρόσωπος: `convota@email.vlsi.gr` (Elena Rostova) / `$CONVOTA_MEMBER_PASSWORD`
   - Αναπληρωτής: `convota@email.vlsi.gr` (Marcus Vogel)
 - **International Standards Collective (ISC)** (2 Ψήφοι)
-  - Τακτικός Εκπρόσωπος: `convota@email.vlsi.gr` (Sophie Dubois) / `MemberPassword2026!`
+  - Τακτικός Εκπρόσωπος: `convota@email.vlsi.gr` (Sophie Dubois) / `$CONVOTA_MEMBER_PASSWORD`
 - **Global Environmental Council (GEC)** (Παρατηρητής, 0 Ψήφοι)
-  - Εκπρόσωπος: `convota@email.vlsi.gr` (Astrid Lindqvist) / `MemberPassword2026!`
+  - Εκπρόσωπος: `convota@email.vlsi.gr` (Astrid Lindqvist) / `$CONVOTA_MEMBER_PASSWORD`
+
+#### Παροχή Εξουσιοδότησης (v1.7.0)
+- **Διαδρομή:** `/proxies` (διαθέσιμη σε Μέλη, Κωδικό Φορέα, Πρόεδρο και Διαχειριστή/Γραμματέα).
+- Παροχή εξουσιοδότησης είτε σε άλλο μέλος (προστίθεται η βαρύτητα στην ψήφο του: δική του + όλες οι ενεργές εξουσιοδοτήσεις) είτε σε εξωτερικό email (προσωπικός σύνδεσμος `/proxy-login?token=...` με SHA-256 hash στη βάση).
+- Ισχύς για μία συνεδρίαση ή για χρονικό διάστημα (π.χ. `01/01/2026` έως `31/12/2026`).
+- Ο Πρόεδρος και ο Διαχειριστής / Γραμματέας μπορούν να καταχωρούν εξουσιοδότηση εκ μέρους οποιουδήποτε φορέα (με προαιρετική σημείωση/αρ. πρωτοκόλλου).
+- Δυνατότητα ανάκλησης ανά πάσα στιγμή και αυτόματη ειδοποίηση με email στο αρχικό μέλος ότι ψηφίστηκε **και τι ακριβώς ψήφισε**.
+- Ανανεωμένο, φιλικό ελληνικό UX για μη πληροφορικούς (οδηγός 3 βημάτων, απλή γλώσσα, προσβασιμότητα WCAG 2.2 AA, responsive πίνακες κινητών, `ui_check.py --ux` PASS).
 
 ---
 

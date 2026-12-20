@@ -26,7 +26,7 @@ Welcome to the **Convota Administrator & Presidium Guide**. This guide provides 
 ### Default Credentials
 Upon initial deployment and database seeding:
 * **Administrator Email:** `adminconvota@email.vlsi.gr`
-* **Default Password:** `AdminConvota2026!` (Administrators should change this password immediately upon first login)
+* **Default Password:** Stored in `/projects/LLM.Minas.ToolsMethods/.secrets.env` as `$CONVOTA_ADMIN_PASSWORD` (Administrators should change this password immediately upon first login)
 
 ### Accessing the Administrative Interface
 1. Navigate to the login page: `https://<your-domain>/convota/login`

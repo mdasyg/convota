@@ -1,55 +1,69 @@
 <?php
 use Convota\Security\Csrf;
 ?>
-<div class="auth-tabs">
-    <button type="button" class="auth-tab-btn <?= ($activeTab ?? 'member') === 'member' ? 'active' : '' ?>" data-tab-target="tab-member">
-        👤 Member Login
-    </button>
-    <button type="button" class="auth-tab-btn <?= ($activeTab ?? '') === 'hash' ? 'active' : '' ?>" data-tab-target="tab-hash">
-        🔑 Shared Key
-    </button>
-</div>
+<div data-tab-group>
+    <div class="auth-tabs" role="tablist" aria-label="Τρόπος εισόδου">
+        <button type="button" role="tab" aria-selected="<?= ($activeTab ?? 'member') === 'member' ? 'true' : 'false' ?>" class="auth-tab-btn <?= ($activeTab ?? 'member') === 'member' ? 'active' : '' ?>" data-tab-target="tab-member">
+            Με Email
+        </button>
+        <button type="button" role="tab" aria-selected="<?= ($activeTab ?? '') === 'hash' ? 'true' : 'false' ?>" class="auth-tab-btn <?= ($activeTab ?? '') === 'hash' ? 'active' : '' ?>" data-tab-target="tab-hash">
+            Κωδικός Φορέα
+        </button>
+    </div>
 
-<!-- Tab 1: Member Email & Password -->
-<div id="tab-member" class="tab-content" style="<?= ($activeTab ?? 'member') === 'member' ? 'display: block;' : 'display: none;' ?>">
-    <form action="<?= url('/auth/login') ?>" method="POST">
-        <?= Csrf::field() ?>
+    <!-- Tab 1: Member Email & Password -->
+    <div id="tab-member" class="tab-content" role="tabpanel" style="<?= ($activeTab ?? 'member') === 'member' ? 'display: block;' : 'display: none;' ?>">
+        <form action="<?= url('/auth/login') ?>" method="POST" data-prevent-double>
+            <?= Csrf::field() ?>
 
-        <div class="form-group">
-            <label class="form-label" for="email">Delegate / Member Email</label>
-            <input type="email" id="email" name="email" class="form-control" placeholder="convota@email.vlsi.gr" required autofocus>
-        </div>
-
-        <div class="form-group">
-            <div style="display: flex; justify-content: space-between; align-items: center;">
-                <label class="form-label" for="password">Password</label>
-                <a href="<?= url('/auth/forgot-password') ?>" style="font-size: 0.8rem;">Forgot password?</a>
+            <div class="field">
+                <label class="form-label" for="email">Ηλεκτρονικό ταχυδρομείο (Email)</label>
+                <input type="email" id="email" name="email" class="form-control" placeholder="convota@email.vlsi.gr" autocomplete="username" required autofocus>
             </div>
-            <input type="password" id="password" name="password" class="form-control" placeholder="••••••••" required>
-        </div>
 
-        <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 1rem;">
-            Sign In with Email
-        </button>
-    </form>
-</div>
+            <div class="field">
+                <div class="cluster cluster--between">
+                    <label class="form-label" for="password">Κωδικός πρόσβασης</label>
+                    <a href="<?= url('/auth/forgot-password') ?>" class="auth-helper-link">Ξεχάσατε τον κωδικό;</a>
+                </div>
+                <div class="input-group input-group--tight">
+                    <input type="password" id="password" name="password" class="form-control" placeholder="Εισάγετε τον κωδικό σας" autocomplete="current-password" required>
+                    <button type="button" class="btn btn-secondary" data-toggle-password="password" aria-pressed="false" aria-label="Εμφάνιση κωδικού">Εμφάνιση</button>
+                </div>
+            </div>
 
-<!-- Tab 2: Organization Common Access Hash -->
-<div id="tab-hash" class="tab-content" style="<?= ($activeTab ?? '') === 'hash' ? 'display: block;' : 'display: none;' ?>">
-    <form action="<?= url('/auth/hash-login') ?>" method="POST">
+            <button type="submit" class="btn btn-primary btn-block btn-lg" style="margin-top: var(--s3);" data-busy-text="Σύνδεση…">
+                Είσοδος στη Συνέλευση
+            </button>
+        </form>
+    </div>
 
-        <?= Csrf::field() ?>
+    <!-- Tab 2: Organization Shared Access Code -->
+    <div id="tab-hash" class="tab-content" role="tabpanel" style="<?= ($activeTab ?? '') === 'hash' ? 'display: block;' : 'display: none;' ?>">
+        <form action="<?= url('/auth/hash-login') ?>" method="POST" data-prevent-double>
+            <?= Csrf::field() ?>
 
-        <div class="form-group">
-            <label class="form-label" for="hash">Organization Access Key</label>
-            <input type="password" id="hash" name="hash" class="form-control" placeholder="convota_..." required>
-            <p class="form-text">
-                Enter your organization's unique shared key to access your delegation portal and designate your voter.
-            </p>
-        </div>
+            <div class="field">
+                <label class="form-label" for="hash">Κοινός κωδικός πρόσβασης φορέα</label>
+                <div class="input-group">
+                    <input type="password" id="hash" name="hash" class="form-control" placeholder="Επικολλήστε τον κωδικό που λάβατε" required>
+                    <button type="button" class="btn btn-secondary" data-toggle-password="hash" aria-pressed="false" aria-label="Εμφάνιση κωδικού φορέα">Εμφάνιση</button>
+                </div>
+                <p class="form-text">
+                    Χρησιμοποιήστε αυτόν τον τρόπο αν ο φορέας σας σάς έδωσε τον κοινό κωδικό για να δηλώσετε ποιος θα ψηφίσει.
+                </p>
+            </div>
 
-        <button type="submit" class="btn btn-success" style="width: 100%; margin-top: 1rem;">
-            Access Delegation Portal
-        </button>
-    </form>
+            <button type="submit" class="btn btn-success btn-block btn-lg" style="margin-top: var(--s3);" data-busy-text="Είσοδος…">
+                Είσοδος στον Φορέα μου
+            </button>
+        </form>
+    </div>
+
+    <div class="help-box" style="margin-top: var(--s5);">
+        <strong>Δεν ξέρετε ποια καρτέλα να διαλέξετε;</strong>
+        <p style="font-size: 0.86rem;">
+            Χρησιμοποιήστε <strong>Με Email</strong> αν έχετε προσωπικό λογαριασμό. Αν λάβατε ειδικό σύνδεσμο εξουσιοδότησης στο email σας, απλώς πατήστε τον σύνδεσμο απευθείας από το μήνυμα.
+        </p>
+    </div>
 </div>

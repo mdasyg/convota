@@ -1,90 +1,131 @@
 <?php
 use Convota\Security\Csrf;
+
+$totalWeight = !empty($effectiveWeight) ? (float)$effectiveWeight['total_weight'] : (float)$org['voting_weight'];
+$ownWeight = !empty($effectiveWeight) ? (float)$effectiveWeight['own_weight'] : (float)$org['voting_weight'];
+$proxyWeight = !empty($effectiveWeight) ? (float)$effectiveWeight['proxy_weight'] : 0.0;
+$incomingProxies = !empty($effectiveWeight['incoming_proxies']) ? $effectiveWeight['incoming_proxies'] : [];
 ?>
-<div style="max-width: 760px; margin: 0 auto;">
-    <div style="margin-bottom: 1.5rem;">
-        <span class="badge badge-success" style="font-size: 0.8rem; margin-bottom: 0.5rem;">VOTING ACTIVE</span>
-        <h1 style="font-size: 1.75rem; font-weight: 800; color: var(--primary);"><?= htmlspecialchars($proposal['title']) ?></h1>
-        <?php if ($proposal['description']): ?>
-            <p style="color: var(--text-muted); font-size: 0.95rem; margin-top: 0.5rem; line-height: 1.6;">
+<div style="max-width: 780px; margin: 0 auto;">
+    <div class="stack" style="margin-bottom: var(--s5);">
+        <div class="cluster">
+            <span class="badge badge-success">Ψηφοφορία ανοιχτή</span>
+            <span class="badge <?= $proposal['is_secret'] ? 'badge-primary' : 'badge-info' ?>">
+                <?= $proposal['is_secret'] ? 'Μυστική ψηφοφορία' : 'Ονομαστική ψηφοφορία' ?>
+            </span>
+        </div>
+        <h1 style="font-size: clamp(1.35rem, 2.5vw, 1.8rem); font-weight: 800; color: var(--primary);">
+            <?= htmlspecialchars($proposal['title']) ?>
+        </h1>
+        <?php if (!empty($proposal['description'])): ?>
+            <p style="color: var(--text-muted); font-size: 0.98rem;">
                 <?= nl2br(htmlspecialchars($proposal['description'])) ?>
             </p>
         <?php endif; ?>
     </div>
 
-    <!-- Voter Designation & Authentication Banner -->
-    <div class="card" style="border-left: 4px solid var(--accent); background: #f8fafc;">
-        <div class="card-body" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
-            <div>
-                <div style="font-size: 0.8rem; text-transform: uppercase; color: var(--text-muted); font-weight: 600;">Authorized Delegation Voter</div>
-                <div style="font-size: 1.1rem; font-weight: 700; color: var(--text-main);">
-                    <?= htmlspecialchars($org['name']) ?> — <?= htmlspecialchars((string)$org['voting_weight']) ?> <?= $org['voting_weight'] == 1 ? 'Vote' : 'Votes' ?> — <?= htmlspecialchars($userName) ?>
+    <!-- Voter Identity & Combined Proxy Weight Box -->
+    <div class="card" style="border-left: 4px solid var(--accent);">
+        <div class="card-body">
+            <div class="cluster cluster--between">
+                <div>
+                    <div class="form-text" style="font-weight: 700;">Ψηφίζετε ως</div>
+                    <div style="font-size: 1.08rem; font-weight: 700; color: var(--text-main);">
+                        <?= htmlspecialchars($org['name']) ?> — <?= htmlspecialchars($userName) ?>
+                    </div>
                 </div>
-            </div>
-            <div>
-                <span class="badge <?= $proposal['is_secret'] ? 'badge-primary' : 'badge-info' ?>">
-                    <?= $proposal['is_secret'] ? '🔒 Secret Decoupled Ballot' : '📢 Open Roll-Call Ballot' ?>
+                <span class="badge badge-primary" style="font-size: 0.9rem; padding: 0.4rem 0.85rem;">
+                    Βαρύτητα: <?= htmlspecialchars((string)$totalWeight) ?> <?= $totalWeight == 1.0 ? 'ψήφος' : 'ψήφοι' ?>
                 </span>
             </div>
+
+            <?php if (!empty($incomingProxies)): ?>
+                <div class="help-box" style="border-left-color: var(--success); background: var(--success-bg); border-color: var(--success-border);">
+                    <strong>Η ψήφος σας μετράει ενισχυμένη λόγω εξουσιοδότησης!</strong>
+                    <p>
+                        Θα καταχωρηθούν συνολικά <strong><?= htmlspecialchars((string)$totalWeight) ?> ψήφοι</strong>:
+                        <?= htmlspecialchars((string)$ownWeight) ?> (δική σας)
+                        + <?= htmlspecialchars((string)$proxyWeight) ?> (εξουσιοδότηση από: <strong><?= htmlspecialchars(implode(', ', array_column($incomingProxies, 'grantor_org_name'))) ?></strong>).
+                    </p>
+                    <p style="font-size: 0.88rem;">Μετά την υποβολή, οι φορείς που σάς εξουσιοδότησαν θα ενημερωθούν αυτόματα με email ότι ψηφίσατε και ποια επιλογή δώσατε.</p>
+                </div>
+            <?php elseif (!empty($isExternalProxy)): ?>
+                <div class="help-box">
+                    <strong>Ψηφίζετε με εξουσιοδότηση</strong>
+                    <p>Μετά την υποβολή, ο φορέας «<?= htmlspecialchars($org['name']) ?>» θα λάβει email επιβεβαίωσης με την επιλογή που ψηφίσατε.</p>
+                </div>
+            <?php endif; ?>
         </div>
     </div>
 
     <?php if ($alreadyVoted): ?>
-        <!-- Already Voted Banner -->
-        <div class="card" style="border: 2px solid var(--success); background: #f0fdf4;">
-            <div class="card-body" style="text-align: center; padding: 2.5rem 1.5rem;">
-                <span style="font-size: 3rem;">✅</span>
-                <h2 style="font-size: 1.35rem; font-weight: 700; color: var(--success); margin: 0.75rem 0 0.5rem 0;">
-                    Your organization has already cast its vote!
+        <div class="card" style="border: 2px solid var(--success); background: var(--success-bg);">
+            <div class="card-body" style="text-align: center; padding: var(--s8) var(--s5); align-items: center;">
+                <span style="font-size: 2.75rem;" aria-hidden="true">✅</span>
+                <h2 style="font-size: 1.35rem; font-weight: 700; color: var(--success);">
+                    Ο φορέας έχει ήδη ψηφίσει σε αυτό το θέμα
                 </h2>
-                <p style="color: var(--text-main); font-size: 1rem;">
-                    Vote successfully submitted by representative <strong><?= htmlspecialchars($participation['voter_name_snapshot'] ?? $userName) ?></strong>
+                <p>
+                    Η ψήφος καταχωρήθηκε από: <strong><?= htmlspecialchars($participation['voter_name_snapshot'] ?? $userName) ?></strong>
                 </p>
-                <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.25rem;">
-                    Recorded on <?= htmlspecialchars($participation['voted_at'] ?? 'now') ?> UTC
+                <p class="form-text">Ημερομηνία: <?= htmlspecialchars($participation['voted_at'] ?? '') ?> UTC</p>
+                <div class="btn-row" style="margin-top: var(--s3);">
+                    <a href="<?= url('/dashboard') ?>" class="btn btn-primary">Επιστροφή στην Αρχική</a>
+                </div>
+            </div>
+        </div>
+    <?php elseif (!empty($outgoingProxy)): ?>
+        <div class="card" style="border: 2px solid #d97706; background: var(--warning-bg);">
+            <div class="card-body" style="text-align: center; padding: var(--s6) var(--s5); align-items: center;">
+                <span style="font-size: 2.5rem;" aria-hidden="true">🤝</span>
+                <h2 style="font-size: 1.25rem; font-weight: 700; color: #78350f;">
+                    Έχετε δώσει ενεργή εξουσιοδότηση
+                </h2>
+                <p>
+                    Έχετε εξουσιοδοτήσει τον/την <strong><?= htmlspecialchars($outgoingProxy['proxy_name'] ?: $outgoingProxy['proxy_email']) ?></strong> να ψηφίσει εκ μέρους σας.
+                    Αν θέλετε να ψηφίσετε αυτοπροσώπως, αποσύρετε πρώτα την εξουσιοδότηση.
                 </p>
-                <div style="margin-top: 1.5rem;">
-                    <a href="<?= url('/proposals/monitor?id=' . $proposal['id']) ?>" class="btn btn-secondary">View Live Monitor</a>
-                    <a href="<?= url('/dashboard') ?>" class="btn btn-primary">Return to Dashboard</a>
+                <div class="btn-row" style="margin-top: var(--s3);">
+                    <a href="<?= url('/proxies') ?>" class="btn btn-primary">Διαχείριση Εξουσιοδοτήσεων</a>
+                    <a href="<?= url('/dashboard') ?>" class="btn btn-secondary">Επιστροφή</a>
                 </div>
             </div>
         </div>
     <?php else: ?>
-        <!-- Ballot Casting Form -->
-        <form action="<?= url('/proposals/cast-vote') ?>" method="POST">
+        <form action="<?= url('/proposals/cast-vote') ?>" method="POST" data-prevent-double>
             <?= Csrf::field() ?>
-            <input type="hidden" name="proposal_id" value="<?= $proposal['id'] ?>">
-            <input type="hidden" name="organization_id" value="<?= $org['id'] ?>">
-            <input type="hidden" name="user_id" value="<?= $userId ?>">
+            <input type="hidden" name="proposal_id" value="<?= (int)$proposal['id'] ?>">
             <input type="hidden" name="idempotency_key" value="<?= htmlspecialchars($idempotencyKey) ?>">
 
             <div class="card">
                 <div class="card-header">
-                    <h3>Official Ballot Selections</h3>
+                    <h2>Επιλέξτε την ψήφο σας</h2>
                 </div>
                 <div class="card-body">
-                    <p style="font-size: 0.9rem; color: var(--text-muted); margin-bottom: 1.25rem;">
-                        Please choose one option. Once submitted, your vote is recorded atomically and an automated notification will be emailed to all members of <?= htmlspecialchars($org['name']) ?>.
+                    <p class="form-text">
+                        Πατήστε μία από τις παρακάτω επιλογές και στη συνέχεια «Υποβολή Ψήφου».
+                        <?php if ($proposal['is_secret']): ?>
+                            Η ψηφοφορία είναι <strong>μυστική</strong> — η επιλογή σας δεν συνδέεται με το όνομά σας στον πίνακα ψήφων.
+                        <?php else: ?>
+                            Η ψηφοφορία είναι <strong>ονομαστική</strong> — η επιλογή σας φαίνεται στα πρακτικά μετά τη λήξη.
+                        <?php endif; ?>
                     </p>
 
-                    <div style="display: flex; flex-direction: column; gap: 0.75rem;">
-                        <?php foreach ($proposal['options'] as $idx => $opt): ?>
-                            <label style="display: flex; align-items: center; gap: 1rem; padding: 1rem; border: 2px solid var(--border); border-radius: var(--radius); cursor: pointer; transition: all 0.15s;" onmouseover="this.style.borderColor='var(--accent)'" onmouseout="if(!this.querySelector('input').checked) this.style.borderColor='var(--border)'">
-                                <input type="radio" name="option_id" value="<?= $opt['id'] ?>" required style="transform: scale(1.3); cursor: pointer;">
-                                <span style="font-size: 1.1rem; font-weight: 600; color: var(--text-main);">
-                                    <?= htmlspecialchars($opt['option_text']) ?>
-                                </span>
+                    <div class="stack" style="gap: var(--s3);">
+                        <?php foreach ($proposal['options'] as $opt): ?>
+                            <label class="choice-card">
+                                <input type="radio" name="option_id" value="<?= (int)$opt['id'] ?>" required>
+                                <span class="choice-card__title"><?= htmlspecialchars($opt['option_text']) ?></span>
                             </label>
                         <?php endforeach; ?>
                     </div>
                 </div>
             </div>
 
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 1rem;">
-                <a href="<?= url('/dashboard') ?>" class="btn btn-secondary">Cancel</a>
-
-                <button type="submit" class="btn btn-success btn-lg" onclick="return confirm('Confirm vote submission for <?= htmlspecialchars($org['name']) ?>?');">
-                    🔒 Cast Official Vote
+            <div class="form-actions" style="justify-content: space-between;">
+                <a href="<?= url('/dashboard') ?>" class="btn btn-secondary">Ακύρωση</a>
+                <button type="submit" class="btn btn-success btn-lg" data-busy-text="Καταχώρηση ψήφου…" onclick="return confirm('Επιβεβαίωση υποβολής ψήφου (βαρύτητα: <?= htmlspecialchars((string)$totalWeight) ?>);');">
+                    Υποβολή Ψήφου
                 </button>
             </div>
         </form>

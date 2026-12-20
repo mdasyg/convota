@@ -369,5 +369,147 @@ class MailerService
 
         return $this->send($memberEmails, $subject, $body, 'presence_reminder', $actorUserId, $orgId);
     }
+
+    /**
+     * Notify both grantor organization members and proxy holder when a proxy authorization is created
+     */
+    public function sendProxyCreatedAlert(
+        array $grantorEmails,
+        string $proxyEmail,
+        string $grantorOrgName,
+        string $proxyName,
+        string $scopeDescription,
+        string $source,
+        ?string $referenceNote = null,
+        ?string $proxyLoginUrl = null,
+        ?int $actorUserId = null,
+        ?int $orgId = null,
+        string $baseUrl = ''
+    ): bool {
+        $proxiesUrl = $this->buildFullUrl('/proxies', $baseUrl);
+        $sourceLabel = match ($source) {
+            'president' => 'ο Πρόεδρος της Συνέλευσης',
+            'admin_secretary' => 'ο Διαχειριστής / Γραμματέας',
+            default => 'μέλος του φορέα σας',
+        };
+        $now = gmdate('d/m/Y H:i:s');
+        $noteBlock = !empty($referenceNote) ? "Σημείωση / Αρ. Πρωτ.: {$referenceNote}\n" : '';
+
+        $ok = true;
+
+        if (!empty($grantorEmails)) {
+            $subject = "[Εξουσιοδότηση] Καταχωρήθηκε εξουσιοδότηση για {$grantorOrgName}";
+            $body = "Αγαπητά μέλη του φορέα «{$grantorOrgName}»,\n\n"
+                  . "Καταχωρήθηκε νέα εξουσιοδότηση εκπροσώπησης και ψήφου ({$sourceLabel}):\n\n"
+                  . "Εξουσιοδοτημένο πρόσωπο: {$proxyName} ({$proxyEmail})\n"
+                  . "Ισχύς: {$scopeDescription}\n"
+                  . $noteBlock
+                  . "Ημερομηνία καταχώρησης: {$now} UTC\n\n"
+                  . "Όταν ψηφίσει ο εξουσιοδοτημένος εκπρόσωπος, θα λάβετε άμεσα email ενημέρωσης με την ψήφο που καταχωρήθηκε.\n"
+                  . "Μπορείτε να δείτε ή να αποσύρετε την εξουσιοδότηση εδώ:\n{$proxiesUrl}\n\n"
+                  . "Με εκτίμηση,\nConvota — Σύστημα Γενικής Συνέλευσης";
+
+            $ok = $this->send($grantorEmails, $subject, $body, 'proxy_created_grantor', $actorUserId, $orgId) && $ok;
+        }
+
+        if (!empty($proxyEmail)) {
+            $subject = "[Εξουσιοδότηση] Σας δόθηκε εξουσιοδότηση από {$grantorOrgName}";
+            $body = "Γεια σας {$proxyName},\n\n"
+                  . "Σας έχει δοθεί εξουσιοδότηση να εκπροσωπήσετε και να ψηφίσετε εκ μέρους του φορέα «{$grantorOrgName}» ({$sourceLabel}).\n\n"
+                  . "Ισχύς: {$scopeDescription}\n"
+                  . $noteBlock
+                  . "Ημερομηνία καταχώρησης: {$now} UTC\n\n";
+
+            if (!empty($proxyLoginUrl)) {
+                $body .= "Απευθείας σύνδεσμος εισόδου για την άσκηση της εξουσιοδότησης:\n"
+                       . "{$proxyLoginUrl}\n\n"
+                       . "Φυλάξτε αυτόν τον σύνδεσμο προσωπικό — μην τον προωθείτε.\n\n";
+            } else {
+                $body .= "Κατά την ψηφοφορία, η ψήφος του φορέα «{$grantorOrgName}» θα προστεθεί αυτόματα στη δική σας ψήφο.\n"
+                       . "Προβολή εξουσιοδοτήσεων:\n{$proxiesUrl}\n\n";
+            }
+
+            $body .= "Με εκτίμηση,\nConvota — Σύστημα Γενικής Συνέλευσης";
+
+            $ok = $this->send($proxyEmail, $subject, $body, 'proxy_created_holder', $actorUserId, $orgId) && $ok;
+        }
+
+        return $ok;
+    }
+
+    /**
+     * Notify grantor organization and proxy holder when a proxy authorization is revoked
+     */
+    public function sendProxyRevokedAlert(
+        array $grantorEmails,
+        string $proxyEmail,
+        string $grantorOrgName,
+        string $proxyName,
+        string $scopeDescription,
+        ?string $reason = null,
+        ?int $actorUserId = null,
+        ?int $orgId = null
+    ): bool {
+        $now = gmdate('d/m/Y H:i:s');
+        $reasonBlock = !empty($reason) ? "Αιτιολογία: {$reason}\n" : '';
+        $recipients = array_unique(array_filter(array_merge($grantorEmails, [$proxyEmail])));
+        if (empty($recipients)) {
+            return true;
+        }
+
+        $subject = "[Εξουσιοδότηση] Ακύρωση εξουσιοδότησης για {$grantorOrgName}";
+        $body = "Σας ενημερώνουμε ότι η παρακάτω εξουσιοδότηση αποσύρθηκε και δεν ισχύει πλέον:\n\n"
+              . "Φορέας: {$grantorOrgName}\n"
+              . "Εξουσιοδοτημένο πρόσωπο: {$proxyName}\n"
+              . "Ισχύς: {$scopeDescription}\n"
+              . $reasonBlock
+              . "Ώρα ακύρωσης: {$now} UTC\n\n"
+              . "Με εκτίμηση,\nConvota — Σύστημα Γενικής Συνέλευσης";
+
+        return $this->send($recipients, $subject, $body, 'proxy_revoked', $actorUserId, $orgId);
+    }
+
+    /**
+     * Notify the grantor member(s) immediately when their proxy casts a vote,
+     * explicitly including WHAT option was voted on their behalf.
+     */
+    public function sendProxyVoteCastAlert(
+        array $grantorEmails,
+        string $grantorOrgName,
+        string $proxyHolderName,
+        string $proxyHolderOrgName,
+        string $proposalTitle,
+        string $chosenOptionText,
+        string $timestamp,
+        bool $isSecret = false,
+        ?int $actorUserId = null,
+        ?int $orgId = null,
+        string $baseUrl = ''
+    ): bool {
+        $recipients = array_unique(array_filter($grantorEmails));
+        if (empty($recipients)) {
+            return true;
+        }
+
+        $proposalsUrl = $this->buildFullUrl('/proposals', $baseUrl);
+        $ballotType = $isSecret ? 'Μυστική ψηφοφορία' : 'Ονομαστική ψηφοφορία';
+        $holderLabel = $proxyHolderOrgName !== ''
+            ? "{$proxyHolderName} ({$proxyHolderOrgName})"
+            : $proxyHolderName;
+
+        $subject = "[Ψήφος με Εξουσιοδότηση] Ψήφισε ο/η {$proxyHolderName} για {$grantorOrgName}";
+        $body = "Αγαπητό μέλος του φορέα «{$grantorOrgName}»,\n\n"
+              . "Σας ενημερώνουμε ότι ασκήθηκε το δικαίωμα ψήφου του φορέα σας μέσω της ενεργής εξουσιοδότησης που είχατε παράσχει.\n\n"
+              . "Θέμα ψηφοφορίας: {$proposalTitle}\n"
+              . "Είδος ψηφοφορίας: {$ballotType}\n"
+              . "Εξουσιοδοτημένος εκπρόσωπος που ψήφισε: {$holderLabel}\n"
+              . "Επιλογή που καταχωρήθηκε: {$chosenOptionText}\n"
+              . "Ημερομηνία και ώρα (24ωρη): {$timestamp} UTC\n\n"
+              . "Προβολή ψηφοφοριών:\n{$proposalsUrl}\n\n"
+              . "Αυτή η ενημέρωση αποστέλλεται αποκλειστικά σε εσάς για λόγους διαφάνειας και ελέγχου της εξουσιοδότησής σας.\n\n"
+              . "Με εκτίμηση,\nConvota — Σύστημα Γενικής Συνέλευσης";
+
+        return $this->send($recipients, $subject, $body, 'proxy_vote_cast_alert', $actorUserId, $orgId);
+    }
 }
 

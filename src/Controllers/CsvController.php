@@ -86,7 +86,10 @@ class CsvController
 
         try {
             $preview = $this->csvService->previewImport($csvContent);
-            $appKey = $this->app->getConfig()['app']['app_key'] ?? 'convota_secret_staging_key_2026_secure';
+            $appKey = $this->app->getConfig()['app']['app_key'] ?? '';
+            if ($appKey === '') {
+                throw new \RuntimeException('Missing CONVOTA_APP_KEY configuration.');
+            }
             $rowsHash = hash_hmac('sha256', json_encode($preview['rows']), $appKey);
 
             $this->app->render('csv/preview', [
@@ -109,7 +112,11 @@ class CsvController
 
         $rawJson = $_POST['rows_json'] ?? '';
         $rowsHash = $_POST['rows_hash'] ?? '';
-        $appKey = $this->app->getConfig()['app']['app_key'] ?? 'convota_secret_staging_key_2026_secure';
+        $appKey = $this->app->getConfig()['app']['app_key'] ?? '';
+        if ($appKey === '') {
+            $this->app->renderError(500, 'Missing CONVOTA_APP_KEY configuration.');
+            return;
+        }
         $expectedHash = hash_hmac('sha256', $rawJson, $appKey);
 
         if (empty($rowsHash) || !hash_equals($expectedHash, $rowsHash)) {

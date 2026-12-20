@@ -6,6 +6,7 @@ namespace Convota\Controllers;
 use Convota\App;
 use Convota\Models\Proposal;
 use Convota\Models\Meeting;
+use Convota\Models\ProxyAuthorization;
 use Convota\Services\VotingService;
 
 /**
@@ -16,6 +17,7 @@ class VoteController
     private App $app;
     private Proposal $proposalModel;
     private VotingService $votingService;
+    private ProxyAuthorization $proxyModel;
 
     public function __construct(App $app)
     {
@@ -25,6 +27,7 @@ class VoteController
         $mailer = $app->getMailer();
         $this->proposalModel = new Proposal($db, $audit, $mailer);
         $this->votingService = new VotingService($db, $audit, $mailer);
+        $this->proxyModel = new ProxyAuthorization($db, $audit, $mailer);
     }
 
     /**
@@ -41,10 +44,13 @@ class VoteController
 
         $user = $this->app->getAuth()->user();
         $orgAuth = $_SESSION['convota_org_auth'] ?? null;
+        $proxyAuth = $_SESSION['convota_proxy_auth'] ?? null;
 
         $orgId = null;
         $userId = null;
         $userName = '';
+        $isExternalProxy = false;
+        $externalProxyRecord = null;
 
         if ($user) {
             $orgId = $user['organization_id'] ? (int)$user['organization_id'] : null;
@@ -52,27 +58,42 @@ class VoteController
             $userName = $user['name'];
         } elseif ($orgAuth) {
             $orgId = (int)$orgAuth['organization_id'];
-            // If logged in via common hash, fetch the designated representative or primary member
             $rep = $this->resolveDesignatedUserForOrg($orgId, $proposal['meeting_id'] ?? null);
             if ($rep) {
                 $userId = (int)$rep['id'];
                 $userName = "{$rep['name']} {$rep['surname']}";
             }
+        } elseif ($proxyAuth) {
+            $externalProxyRecord = $this->proxyModel->getById((int)$proxyAuth['proxy_id']);
+            if (!$externalProxyRecord || $externalProxyRecord['status'] !== 'active') {
+                $this->app->renderError(403, 'Η εξουσιοδότησή σας δεν είναι πλέον ενεργή.');
+                return;
+            }
+            $orgId = (int)$externalProxyRecord['grantor_organization_id'];
+            $userId = (int)($externalProxyRecord['grantor_user_id'] ?? 0);
+            $userName = ($externalProxyRecord['proxy_name'] ?: $externalProxyRecord['proxy_email']) . ' (Εξουσιοδότηση)';
+            $isExternalProxy = true;
         }
 
-        if (!$orgId || !$userId) {
-            $this->app->renderError(403, 'You must be associated with an active member organization to cast a ballot.');
+        if (!$orgId || (!$userId && !$isExternalProxy)) {
+            $this->app->renderError(403, 'Πρέπει να συνδεθείτε με ενεργό φορέα για να ψηφίσετε.');
             return;
         }
 
-        // Fetch organization details
         $org = $this->app->getDb()->fetch("SELECT * FROM organizations WHERE id = ?", [$orgId]);
         if (!$org || (int)$org['is_observer']) {
-            $this->app->renderError(403, 'Observer organizations do not have voting rights.');
+            $this->app->renderError(403, 'Οι παρατηρητές δεν έχουν δικαίωμα ψήφου.');
             return;
         }
 
-        // Check if organization has already cast its vote
+        $meetingId = !empty($proposal['meeting_id']) ? (int)$proposal['meeting_id'] : null;
+        $refDate = $this->proxyModel->resolveReferenceDate($meetingId);
+
+        if ($isExternalProxy && !ProxyAuthorization::matchesScope($externalProxyRecord, $meetingId, $refDate)) {
+            $this->app->renderError(403, 'Η εξουσιοδότησή σας δεν καλύπτει αυτή τη συνεδρίαση ή ημερομηνία.');
+            return;
+        }
+
         $alreadyVoted = $this->votingService->hasVoted($proposalId, $orgId);
         $participation = null;
         if ($alreadyVoted) {
@@ -82,7 +103,22 @@ class VoteController
             ", [$proposalId, $orgId]);
         }
 
-        // Issue ballot nonce / idempotency key
+        $outgoingProxy = null;
+        $effectiveWeight = [
+            'own_weight' => (float)$org['voting_weight'],
+            'proxy_weight' => 0.0,
+            'total_weight' => (float)$org['voting_weight'],
+            'incoming_proxies' => []
+        ];
+
+        if (!$isExternalProxy) {
+            $out = $this->proxyModel->getActiveOutgoingProxyForOrg($orgId, $meetingId, $refDate);
+            if ($out && ($out['proxy_type'] === 'email' || (int)$out['proxy_organization_id'] !== $orgId)) {
+                $outgoingProxy = $out;
+            }
+            $effectiveWeight = $this->proxyModel->getEffectiveWeightForOrg($orgId, $meetingId, $refDate, $proposalId);
+        }
+
         $idempotencyKey = $this->votingService->generateBallotNonce($proposalId, $orgId);
 
         $this->app->render('proposals/ballot', [
@@ -92,7 +128,10 @@ class VoteController
             'userName' => $userName,
             'alreadyVoted' => $alreadyVoted,
             'participation' => $participation,
-            'idempotencyKey' => $idempotencyKey
+            'idempotencyKey' => $idempotencyKey,
+            'isExternalProxy' => $isExternalProxy,
+            'outgoingProxy' => $outgoingProxy,
+            'effectiveWeight' => $effectiveWeight
         ]);
     }
 
@@ -115,6 +154,33 @@ class VoteController
         // Strict server-side voter identity resolution: ignore any client-supplied org_id/user_id
         $user = $this->app->getAuth()->user();
         $orgAuth = $_SESSION['convota_org_auth'] ?? null;
+        $proxyAuth = $_SESSION['convota_proxy_auth'] ?? null;
+
+        $ip = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
+        $ua = $_SERVER['HTTP_USER_AGENT'] ?? 'Web';
+
+        // External email proxy vote path
+        if ($proxyAuth && !$user && !$orgAuth) {
+            try {
+                $res = $this->votingService->castExternalProxyVote(
+                    $proposalId,
+                    (int)$proxyAuth['proxy_id'],
+                    $optionId,
+                    $idempotencyKey,
+                    $ip,
+                    $ua
+                );
+                $this->app->render('proposals/vote_confirmation', [
+                    'result' => $res,
+                    'proposal' => $proposal
+                ]);
+                return;
+            } catch (\Throwable $e) {
+                $this->app->setFlash('danger', $e->getMessage());
+                redirect("/proposals/vote?id={$proposalId}");
+                return;
+            }
+        }
 
         $orgId = null;
         $userId = null;
@@ -135,7 +201,6 @@ class VoteController
             return;
         }
 
-        // Verify organization active status and non-observer voting rights
         $org = $this->app->getDb()->fetch("SELECT * FROM organizations WHERE id = ?", [$orgId]);
         if (!$org || $org['status'] !== 'active') {
             $this->app->renderError(403, 'Your organization is not active or suspended.');
@@ -145,9 +210,6 @@ class VoteController
             $this->app->renderError(403, 'Observer organizations do not have voting rights.');
             return;
         }
-
-        $ip = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
-        $ua = $_SERVER['HTTP_USER_AGENT'] ?? 'Web';
 
         try {
             $res = $this->votingService->castVote(

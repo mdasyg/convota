@@ -373,12 +373,14 @@ class App
         $csvController = new \Convota\Controllers\CsvController($this);
         $auditController = new \Convota\Controllers\AuditController($this);
         $apiController = new \Convota\Controllers\ApiController($this);
+        $proxyController = new \Convota\Controllers\ProxyController($this);
 
         // Public Auth Routes
         if ($path === '/login') { $authController->login(); return; }
         if ($path === '/auth/login' && $method === 'POST') { $authController->processUserLogin(); return; }
         if ($path === '/auth/hash-login') { $authController->processHashLogin(); return; }
         if ($path === '/member_login.sh' || str_starts_with($path, '/member_login.sh')) { $authController->processHashLogin(); return; }
+        if ($path === '/proxy-login') { $proxyController->tokenLogin(); return; }
         if ($path === '/auth/forgot-password') { $authController->forgotPassword(); return; }
         if ($path === '/auth/reset-password') { $authController->resetPassword(); return; }
         if ($path === '/logout') { $authController->logout(); return; }
@@ -397,12 +399,28 @@ class App
         if ($path === '/proposals/projector') { $proposalController->projector(); return; }
         if ($path === '/proposals/verify-receipt') { $voteController->verifyReceipt(); return; }
 
-        // All subsequent routes require authentication (user or org hash)
+        // All subsequent routes require authentication (user, org hash, or scoped proxy token)
         $user = $this->auth->user();
         $orgAuth = $_SESSION['convota_org_auth'] ?? null;
+        $proxyAuth = $_SESSION['convota_proxy_auth'] ?? null;
 
-        if (!$user && !$orgAuth) {
+        if (!$user && !$orgAuth && !$proxyAuth) {
             self::redirectUrl('/login');
+        }
+
+        // Proxy Authorizations (available to members, shared-key portal, president, admin/secretary, and scoped proxy view)
+        if ($path === '/proxies') { $proxyController->index(); return; }
+        if ($path === '/proxies/create' && $method === 'POST') { $proxyController->create(); return; }
+        if ($path === '/proxies/revoke' && $method === 'POST') { $proxyController->revoke(); return; }
+
+        // Scoped external email proxy sessions can only access dashboard, proxies view, voting, results, verify-receipt, logout
+        if ($proxyAuth && !$user && !$orgAuth) {
+            if ($path === '/proposals/vote') { $voteController->ballot(); return; }
+            if ($path === '/proposals/cast-vote' && $method === 'POST') { $voteController->castVote(); return; }
+            if ($path === '/proposals/results') { $proposalController->results(); return; }
+            if ($path === '/' || $path === '/dashboard') { $dashboardController->index(); return; }
+            $this->renderError(403, 'Η συνεδρία εξουσιοδότησης επιτρέπει μόνο την προβολή της συνέλευσης και την άσκηση ψήφου εκ μέρους του φορέα που σας εξουσιοδότησε.');
+            return;
         }
 
 
@@ -493,6 +511,7 @@ class App
 
         $currentUser = $this->auth->user();
         $orgAuth = $_SESSION['convota_org_auth'] ?? null;
+        $proxyAuth = $_SESSION['convota_proxy_auth'] ?? null;
         $flash = $this->getFlash();
         $appName = $this->config['app']['name'] ?? 'Convota';
         $basePath = self::detectBasePath();

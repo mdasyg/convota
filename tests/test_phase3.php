@@ -128,7 +128,7 @@ try {
     assertTest("After 2 voting orgs: 2 of 3 voting present", $qAfter2['present_voting_organizations'] === 2);
     assertTest("Attendance percentage is 66.7%", $qAfter2['attendance_percentage'] === 66.7);
     assertTest("Quorum threshold (50.0%) reached successfully", $qAfter2['is_quorum_reached'] === true);
-    assertTest("Status message is formatted properly", str_contains($qAfter2['status_message'], "Participating 2 of 3 voting organizations (66.7% attendance)"));
+    assertTest("Status message is formatted properly", str_contains($qAfter2['status_message'], "Συμμετέχουν 2 από 3 φορείς με δικαίωμα ψήφου (66.7% απαρτία)"));
 
     // 7. Switching Designated Representative
     // EORN switches representative to Elena Rostova (primary)

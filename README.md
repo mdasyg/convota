@@ -125,19 +125,27 @@ Then navigate to: `http://localhost:8000` (or `https://` if behind a reverse pro
 
 #### Super Administrator:
 - **Email:** `adminconvota@email.vlsi.gr`
-- **Password:** `AdminConvota2026!` (configurable via `CONVOTA_ADMIN_PASSWORD` environment variable)
+- **Password:** Stored in `/projects/LLM.Minas.ToolsMethods/.secrets.env` (`$CONVOTA_ADMIN_PASSWORD`)
 
 #### Sample Member Organizations:
 - **University of Western Macedonia** (President Organization, 1 Vote)
-  - Primary Delegate: `convota@email.vlsi.gr` (Minas Dasygenis) / `MemberPassword2026!`
+  - Primary Delegate: `convota@email.vlsi.gr` (Minas Dasygenis) / `$CONVOTA_MEMBER_PASSWORD`
   - Substitute: `convota@email.vlsi.gr` (Konstantinos Mpakoulas)
 - **European Open Research Network** (1 Vote)
-  - Primary Delegate: `convota@email.vlsi.gr` (Elena Rostova) / `MemberPassword2026!`
+  - Primary Delegate: `convota@email.vlsi.gr` (Elena Rostova) / `$CONVOTA_MEMBER_PASSWORD`
   - Substitute: `convota@email.vlsi.gr` (Marcus Vogel)
 - **International Standards Collective** (2 Votes)
-  - Primary Delegate: `convota@email.vlsi.gr` (Sophie Dubois) / `MemberPassword2026!`
+  - Primary Delegate: `convota@email.vlsi.gr` (Sophie Dubois) / `$CONVOTA_MEMBER_PASSWORD`
 - **Global Environmental Council** (Observer, 0 Votes)
-  - Delegate: `convota@email.vlsi.gr` (Astrid Lindqvist) / `MemberPassword2026!`
+  - Delegate: `convota@email.vlsi.gr` (Astrid Lindqvist) / `$CONVOTA_MEMBER_PASSWORD`
+
+#### Proxy Authorizations (v1.7.0)
+- **Path:** `/proxies` (available to Members, Shared-Key Portal, President, and Admin/Secretary)
+- Grant a proxy either to another registered member (whose vote weight aggregates own + all active proxies) or to an external email address (authenticated via CSPRNG hashed token link `/proxy-login?token=...`).
+- Scoped either to a specific meeting or to a date range (e.g., `2026-01-01` to `2026-12-31`).
+- President and Admin/Secretary can record proxies on behalf of any organization (with optional signed-email reference note).
+- Grantors can revoke active proxies at any time and automatically receive an email confirming both **that** and **what** their proxy voted.
+- Friendly Greek UI refined for non-IT users (3-step guide, plain language, accessible controls, responsive mobile stacked tables, `ui_check.py --ux` PASS).
 
 ---
 

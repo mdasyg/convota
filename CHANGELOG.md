@@ -9,6 +9,29 @@ and this project adheres to Semantic Versioning.
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-20
+### Added
+- **Proxy Authorizations («Παροχή Εξουσιοδότησης»)** (`002_proxy_authorizations`, `src/Models/ProxyAuthorization.php`, `src/Controllers/ProxyController.php`, `src/Views/proxies/index.php`):
+  - Members, Presidents, and Admins/Secretaries can authorize either another registered member or an external email address (authenticated via CSPRNG SHA-256-hashed token link `/proxy-login?token=...`).
+  - Supports single-meeting scope and date-range validity (e.g. `2026-01-01` to `2026-12-31`).
+  - Multiple received proxies automatically aggregate voting weight (`own + all active proxies`). Secret ballots store a single combined anonymous ballot; open ballots record per-org rows summing to total weight.
+  - Prevents duplicate overlapping active proxies, circular delegations (`A <-> B`), and direct voting by grantors while an outgoing proxy is active.
+  - Immediate Greek email notifications on proxy creation, revocation, and proxy vote cast — explicitly notifying the original grantor **that** and **what option** was voted.
+  - QuorumService counts active proxy-represented voting organizations (without double counting) and surfaces proxy weight/status in the attendance roster.
+  - Dedicated `/proxies` management menu with revocation support and optional signed-email reference notes.
+  - Comprehensive test suite `tests/test_phase8_proxies.php` (20/20 PASS).
+
+### Changed
+- **UX Refinement for Non-IT Users** (following `Skills/ux-refinement`, `UI.Layout.Quality.md` B1–B20, `UX.Testing.md` U1–U14):
+  - Refined core UI (`layout.php`, `auth_layout.php`, `login.php`, `dashboard/index.php`, `proxies/index.php`, `meetings/index.php`, `meetings/presence.php`, `organizations/portal.php`, `proposals/index.php`, `proposals/ballot.php`, `proposals/vote_confirmation.php`, `proposals/verify_receipt.php`, `proposals/results.php`) to plain, friendly Greek (`<html lang="el">`) with zero IT jargon.
+  - Added 3-step onboarding guide on Dashboard, password show/hide toggle, big accessible choice cards for voting & proxy forms, double-submit prevention, skip link, `:focus-visible` outlines, 44px touch targets, stacked mobile tables (`.table--stack`), and 24-hour time formatting.
+  - Added `public/assets/js/dev/ui_audit.js` (`?uiaudit=` loader) and verified `ui_check.py --ux` PASS (`fail=0`) across 24/24 profiles (`/login`, `/dashboard`, `/proxies`, `/meetings/presence?id=1`).
+
+### Security & Fixed
+- Migrated `CONVOTA_APP_KEY` to `/projects/LLM.Minas.ToolsMethods/.secrets.env` and git-ignored `config/config.local.php` (`640 root:www-data`); removed hardcoded fallback keys and plaintext default passwords from `config/config.php`, `CsvController.php`, `Seeder.php`, `DashboardController.php`, `tests/`, `AGENTS.md`, `README.md`, `README-GR.md`, and `ADMINISTRATOR_GUIDE.md`.
+- Fixed `AuthService::startSession()` to use `SecurityHeaders::isHttps()` so `CONVOTA_SESSID` includes `Secure` behind `arch.ece.uowm.gr` TLS proxy.
+- Fixed `MeetingController::sendPresenceReminders()` column name (`hash_auth_enabled`) and actor lookup (`user()['id']`).
+
 ## [1.6.0] - 2026-10-02
 ### Added
 - **Comprehensive Administrator Guide (`documentation/ADMINISTRATOR_GUIDE.md`)**:

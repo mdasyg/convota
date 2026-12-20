@@ -44,26 +44,51 @@ class QuorumService
             SELECT COALESCE(SUM(voting_weight), 0) FROM organizations WHERE status = 'active' AND is_observer = 0
         ");
 
-        // 4. Present Organizations (All checked in)
+        // 4. Present Organizations (Direct check-in)
         $presentOrgs = (int)$this->db->fetchColumn("
             SELECT COUNT(*) FROM meeting_presence p
             JOIN organizations o ON p.organization_id = o.id
             WHERE p.meeting_id = ? AND p.is_present = 1 AND o.status = 'active'
         ", [$meetingId]);
 
-        // 5. Present Voting Organizations (Non-observers)
-        $presentVotingOrgs = (int)$this->db->fetchColumn("
-            SELECT COUNT(*) FROM meeting_presence p
+        // 5. Present Voting Organizations (Direct check-in, non-observers)
+        $directPresentVotingRows = $this->db->fetchAll("
+            SELECT o.id, o.voting_weight FROM meeting_presence p
             JOIN organizations o ON p.organization_id = o.id
             WHERE p.meeting_id = ? AND p.is_present = 1 AND o.status = 'active' AND o.is_observer = 0
         ", [$meetingId]);
 
-        // 6. Present Voting Power
-        $presentVotingWeight = (float)$this->db->fetchColumn("
-            SELECT COALESCE(SUM(o.voting_weight), 0) FROM meeting_presence p
-            JOIN organizations o ON p.organization_id = o.id
-            WHERE p.meeting_id = ? AND p.is_present = 1 AND o.status = 'active' AND o.is_observer = 0
-        ", [$meetingId]);
+        $presentOrgIds = [];
+        $presentVotingWeight = 0.0;
+        foreach ($directPresentVotingRows as $row) {
+            $presentOrgIds[(int)$row['id']] = true;
+            $presentVotingWeight += (float)$row['voting_weight'];
+        }
+
+        // 5b. Include active voting organizations represented via valid proxy held by a present organization
+        $proxyRepresentedCount = 0;
+        $hasProxyTable = $this->db->fetch("SELECT name FROM sqlite_master WHERE type='table' AND name='proxy_authorizations'");
+        if ($hasProxyTable) {
+            $proxyModel = new \Convota\Models\ProxyAuthorization($this->db);
+            $activeProxies = $proxyModel->getActiveProxiesForMeeting($meetingId);
+            foreach ($activeProxies as $px) {
+                $grantorId = (int)$px['grantor_organization_id'];
+                if ((int)$px['grantor_is_observer']) {
+                    continue;
+                }
+                if (isset($presentOrgIds[$grantorId])) {
+                    continue;
+                }
+                $holderOrgId = !empty($px['proxy_organization_id']) ? (int)$px['proxy_organization_id'] : 0;
+                if ($px['proxy_type'] === 'member' && isset($presentOrgIds[$holderOrgId])) {
+                    $presentOrgIds[$grantorId] = true;
+                    $presentVotingWeight += (float)$px['grantor_voting_weight'];
+                    $proxyRepresentedCount++;
+                }
+            }
+        }
+
+        $presentVotingOrgs = count($presentOrgIds);
 
         // Compute percentage based on voting organizations
         $attendancePercentage = $totalVotingOrgs > 0
@@ -77,15 +102,15 @@ class QuorumService
         $threshold = (float)$meeting['quorum_percentage'];
         $requireQuorum = (bool)$meeting['require_quorum'];
 
-        // If quorum is required, check if attendance percentage reaches threshold
-        // By standard definition, > threshold or >= threshold (e.g., 50.0%)
         $isQuorumReached = !$requireQuorum || ($attendancePercentage >= $threshold);
 
+        $proxySuffix = $proxyRepresentedCount > 0 ? " (εκ των οποίων {$proxyRepresentedCount} με εξουσιοδότηση)" : '';
         $statusMessage = sprintf(
-            "Participating %d of %d voting organizations (%.1f%% attendance)",
+            "Συμμετέχουν %d από %d φορείς με δικαίωμα ψήφου (%.1f%% απαρτία)%s",
             $presentVotingOrgs,
             $totalVotingOrgs,
-            $attendancePercentage
+            $attendancePercentage,
+            $proxySuffix
         );
 
         return [
@@ -97,6 +122,7 @@ class QuorumService
             'total_voting_weight' => $totalVotingWeight,
             'present_organizations' => $presentOrgs,
             'present_voting_organizations' => $presentVotingOrgs,
+            'proxy_represented_organizations' => $proxyRepresentedCount,
             'present_voting_weight' => $presentVotingWeight,
             'attendance_percentage' => $attendancePercentage,
             'weight_percentage' => $weightPercentage,
@@ -112,7 +138,7 @@ class QuorumService
      */
     public function getDetailedAttendance(int $meetingId): array
     {
-        return $this->db->fetchAll("
+        $rows = $this->db->fetchAll("
             SELECT 
                 o.id as organization_id,
                 o.name as organization_name,
@@ -141,6 +167,37 @@ class QuorumService
             WHERE o.status = 'active'
             ORDER BY o.is_president DESC, o.is_observer ASC, o.name ASC
         ", [$meetingId]);
+
+        $hasProxyTable = $this->db->fetch("SELECT name FROM sqlite_master WHERE type='table' AND name='proxy_authorizations'");
+        $outgoingByOrg = [];
+        $incomingWeightByOrg = [];
+        $incomingCountByOrg = [];
+
+        if ($hasProxyTable) {
+            $proxyModel = new \Convota\Models\ProxyAuthorization($this->db);
+            $activeProxies = $proxyModel->getActiveProxiesForMeeting($meetingId);
+            foreach ($activeProxies as $px) {
+                $gId = (int)$px['grantor_organization_id'];
+                $outgoingByOrg[$gId] = $px;
+                if ($px['proxy_type'] === 'member' && !empty($px['proxy_organization_id']) && (int)$px['proxy_organization_id'] !== $gId && !(int)$px['grantor_is_observer']) {
+                    $hId = (int)$px['proxy_organization_id'];
+                    $incomingWeightByOrg[$hId] = ($incomingWeightByOrg[$hId] ?? 0.0) + (float)$px['grantor_voting_weight'];
+                    $incomingCountByOrg[$hId] = ($incomingCountByOrg[$hId] ?? 0) + 1;
+                }
+            }
+        }
+
+        foreach ($rows as &$r) {
+            $oid = (int)$r['organization_id'];
+            $px = $outgoingByOrg[$oid] ?? null;
+            $r['proxy_outgoing'] = $px;
+            $r['proxy_incoming_weight'] = $incomingWeightByOrg[$oid] ?? 0.0;
+            $r['proxy_incoming_count'] = $incomingCountByOrg[$oid] ?? 0;
+            $r['effective_voting_weight'] = ($r['is_observer'] ? 0.0 : (float)$r['voting_weight']) + $r['proxy_incoming_weight'];
+        }
+        unset($r);
+
+        return $rows;
     }
 
     /**

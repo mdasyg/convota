@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace Convota\Services;
 
 use Convota\Database\Database;
-use Convota\Models\Proposal;
+use Convota\Models\ProxyAuthorization;
 use Convota\Services\AuditService;
 use Convota\Services\MailerService;
 use InvalidArgumentException;
@@ -16,6 +16,8 @@ use RuntimeException;
  * - Anti-Replay & Idempotent Voting API
  * - Cryptographically Decoupled Secret Ballots (Zero relational linkage)
  * - Open Roll-Call Ballots
+ * - Proxy Authorization Weight Aggregation (own + all active received proxies)
+ * - Immediate Email Notification to Original Grantors (including chosen option)
  * - Intra-organization member notification
  * - Sealed results during voting
  */
@@ -24,6 +26,7 @@ class VotingService
     private Database $db;
     private AuditService $audit;
     private MailerService $mailer;
+    private ProxyAuthorization $proxyModel;
 
     public function __construct(Database $db, ?AuditService $audit = null, ?MailerService $mailer = null)
     {
@@ -33,6 +36,7 @@ class VotingService
         if ($this->audit !== null) {
             $this->mailer->setAudit($this->audit);
         }
+        $this->proxyModel = new ProxyAuthorization($db, $this->audit, $this->mailer);
     }
 
     /**
@@ -56,7 +60,7 @@ class VotingService
     }
 
     /**
-     * Cast vote on a proposal (Idempotent and Anti-Replay protected)
+     * Cast vote on a proposal (Idempotent, Anti-Replay, and Proxy-Weight Aware)
      */
     public function castVote(
         int $proposalId,
@@ -102,8 +106,8 @@ class VotingService
             throw new RuntimeException("Observer organizations do not have voting rights.");
         }
 
-        $voteWeight = (float)$org['voting_weight'];
-        if ($voteWeight <= 0.0) {
+        $ownWeight = (float)$org['voting_weight'];
+        if ($ownWeight <= 0.0) {
             throw new RuntimeException("Organization has zero voting weight.");
         }
 
@@ -127,7 +131,28 @@ class VotingService
             throw new InvalidArgumentException("Selected voting option does not belong to this proposal.");
         }
 
-        // 7. Atomic Concurrency Control with BEGIN IMMEDIATE TRANSACTION
+        $meetingId = !empty($proposal['meeting_id']) ? (int)$proposal['meeting_id'] : null;
+        $refDate = $this->proxyModel->resolveReferenceDate($meetingId);
+
+        // 6b. Check if this organization has an active outgoing proxy to ANOTHER org or external email
+        $outgoingProxy = $this->proxyModel->getActiveOutgoingProxyForOrg($organizationId, $meetingId, $refDate);
+        if ($outgoingProxy && (
+            $outgoingProxy['proxy_type'] === 'email'
+            || (int)$outgoingProxy['proxy_organization_id'] !== $organizationId
+        )) {
+            $holderLabel = $outgoingProxy['proxy_name'] ?: ($outgoingProxy['proxy_org_name'] ?? 'εκπρόσωπο');
+            throw new RuntimeException("Έχετε ενεργή εξουσιοδότηση προς {$holderLabel}. Αποσύρετέ την από τις Εξουσιοδοτήσεις αν θέλετε να ψηφίσετε αυτοπροσώπως.");
+        }
+
+        // 7. Collect active incoming proxies from OTHER organizations (adds their weight to this vote!)
+        $incomingProxies = $this->proxyModel->getActiveIncomingProxiesForOrg($organizationId, $meetingId, $refDate, $proposalId);
+        $proxyWeight = 0.0;
+        foreach ($incomingProxies as $p) {
+            $proxyWeight += (float)$p['grantor_voting_weight'];
+        }
+        $totalWeight = $ownWeight + $proxyWeight;
+
+        // 8. Atomic Concurrency Control with BEGIN IMMEDIATE TRANSACTION
         $this->db->beginTransactionImmediate();
 
         try {
@@ -139,7 +164,6 @@ class VotingService
             ", [$proposalId, $organizationId]);
 
             if ($existingParticipation) {
-                // If it's a replayed submission with the SAME idempotency key: return safe idempotent confirmation!
                 if ($idempotencyKey !== null && $existingParticipation['idempotency_key'] === $idempotencyKey) {
                     $this->db->commit();
                     return [
@@ -152,24 +176,39 @@ class VotingService
                     ];
                 }
 
-                // Otherwise, reject duplicate vote attempt
                 $this->db->rollBack();
                 throw new RuntimeException("Your organization has already cast its vote for this proposal by {$existingParticipation['voter_name_snapshot']}.");
             }
 
-            // Record Participation (WHO voted, to prevent double-voting and trigger transparency alert)
+            // Record Participation for primary voting organization
             $this->db->execute("
                 INSERT INTO vote_participation (
                     proposal_id, organization_id, cast_by_user_id, voter_name_snapshot,
-                    voter_ip, idempotency_key, voted_at
-                ) VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+                    voter_ip, idempotency_key, via_proxy, proxy_authorization_id, voted_at
+                ) VALUES (?, ?, ?, ?, ?, ?, 0, NULL, CURRENT_TIMESTAMP)
             ", [$proposalId, $organizationId, $userId, $voterFullName, $ip, $idempotencyKey]);
+
+            // Record Participation for every represented (proxied) organization so they cannot double-vote
+            $proxiedOrgsRecorded = [];
+            foreach ($incomingProxies as $proxy) {
+                $grantorOrgId = (int)$proxy['grantor_organization_id'];
+                $snapshot = "{$voterFullName} (Εξουσιοδότηση από {$proxy['grantor_org_name']})";
+
+                $this->db->execute("
+                    INSERT INTO vote_participation (
+                        proposal_id, organization_id, cast_by_user_id, voter_name_snapshot,
+                        voter_ip, idempotency_key, via_proxy, proxy_authorization_id, voted_at
+                    ) VALUES (?, ?, ?, ?, ?, NULL, 1, ?, CURRENT_TIMESTAMP)
+                ", [$proposalId, $grantorOrgId, $userId, $snapshot, $ip, (int)$proxy['id']]);
+
+                $proxiedOrgsRecorded[] = $proxy;
+            }
 
             $receiptHash = null;
 
             if ((int)$proposal['is_secret']) {
                 // ANONYMOUS DECOUPLED BALLOT
-                // Generate unlinked cryptographic receipt
+                // Single combined ballot carrying own weight + all received proxy weights
                 $secretNonce = bin2hex(random_bytes(16));
                 $receiptHash = hash('sha256', "{$proposalId}:{$optionId}:{$secretNonce}");
 
@@ -178,7 +217,7 @@ class VotingService
                     INSERT INTO anonymous_ballots (
                         proposal_id, option_id, vote_weight, receipt_hash, created_at
                     ) VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
-                ", [$proposalId, $optionId, $voteWeight, $receiptHash]);
+                ", [$proposalId, $optionId, $totalWeight, $receiptHash]);
             } else {
                 // OPEN ROLL-CALL BALLOT
                 $this->db->execute("
@@ -186,20 +225,49 @@ class VotingService
                         proposal_id, organization_id, option_id, representative_name,
                         vote_weight, created_at
                     ) VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
-                ", [$proposalId, $organizationId, $optionId, $voterFullName, $voteWeight]);
+                ", [$proposalId, $organizationId, $optionId, $voterFullName, $ownWeight]);
+
+                foreach ($proxiedOrgsRecorded as $proxy) {
+                    $proxyLabel = "{$voterFullName} (Εξουσιοδότηση — {$org['name']})";
+                    $this->db->execute("
+                        INSERT INTO open_ballots (
+                            proposal_id, organization_id, option_id, representative_name,
+                            vote_weight, created_at
+                        ) VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+                    ", [$proposalId, (int)$proxy['grantor_organization_id'], $optionId, $proxyLabel, (float)$proxy['grantor_voting_weight']]);
+                }
             }
 
             $this->audit->log('vote_cast', $userId, $organizationId, [
                 'proposal_id' => $proposalId,
                 'is_secret' => (bool)$proposal['is_secret'],
-                'vote_weight' => $voteWeight
+                'own_weight' => $ownWeight,
+                'proxy_weight' => $proxyWeight,
+                'vote_weight' => $totalWeight,
+                'proxy_count' => count($proxiedOrgsRecorded)
             ], $ip, $ua);
 
             $this->db->commit();
 
-            // 8. Intra-organization Member Notification
-            // Send email to EVERY registered member of the organization so everyone is aware
+            // 9. Intra-organization Member Notification for voter's own organization
             $this->notifyOrganizationMembers($organizationId, $org['name'], $proposal['title'], $voterFullName);
+
+            // 10. Mandatory Proxy Grantor Notifications (includes WHAT choice was cast!)
+            $timestamp = gmdate('Y-m-d H:i:s');
+            foreach ($proxiedOrgsRecorded as $proxy) {
+                $this->notifyProxyGrantor(
+                    (int)$proxy['grantor_organization_id'],
+                    !empty($proxy['grantor_user_id']) ? (int)$proxy['grantor_user_id'] : null,
+                    (string)$proxy['grantor_org_name'],
+                    $voterFullName,
+                    (string)$org['name'],
+                    (string)$proposal['title'],
+                    (string)$option['option_text'],
+                    $timestamp,
+                    (bool)$proposal['is_secret'],
+                    $userId
+                );
+            }
 
             return [
                 'success' => true,
@@ -207,7 +275,163 @@ class VotingService
                 'message' => 'Your vote has been securely recorded.',
                 'receipt_hash' => $receiptHash,
                 'voter_name' => $voterFullName,
-                'is_secret' => (bool)$proposal['is_secret']
+                'is_secret' => (bool)$proposal['is_secret'],
+                'own_weight' => $ownWeight,
+                'proxy_weight' => $proxyWeight,
+                'total_weight' => $totalWeight,
+                'proxy_count' => count($proxiedOrgsRecorded),
+                'proxied_organizations' => array_column($proxiedOrgsRecorded, 'grantor_org_name')
+            ];
+        } catch (\Throwable $e) {
+            $this->db->rollBack();
+            throw $e;
+        }
+    }
+
+    /**
+     * Cast vote as an external email proxy holder (authenticated via scoped proxy token)
+     */
+    public function castExternalProxyVote(
+        int $proposalId,
+        int $proxyAuthorizationId,
+        int $optionId,
+        ?string $idempotencyKey = null,
+        ?string $ip = null,
+        ?string $ua = null
+    ): array {
+        $proposal = $this->db->fetch("SELECT * FROM proposals WHERE id = ?", [$proposalId]);
+        if (!$proposal) {
+            throw new RuntimeException("Proposal not found.");
+        }
+        if ($proposal['status'] !== 'open') {
+            throw new RuntimeException("Voting is not currently active for this proposal (Status: {$proposal['status']}).");
+        }
+        if ($proposal['timing_mode'] === 'scheduled') {
+            $now = gmdate('Y-m-d H:i:s');
+            if (!empty($proposal['start_time']) && $now < $proposal['start_time']) {
+                throw new RuntimeException("Voting window has not opened yet. Starts at: {$proposal['start_time']}");
+            }
+            if (!empty($proposal['end_time']) && $now > $proposal['end_time']) {
+                throw new RuntimeException("Voting window has expired at: {$proposal['end_time']}");
+            }
+        }
+
+        $proxy = $this->proxyModel->getById($proxyAuthorizationId);
+        if (!$proxy || $proxy['status'] !== 'active' || $proxy['proxy_type'] !== 'email') {
+            throw new RuntimeException("Η εξουσιοδότηση δεν είναι πλέον ενεργή.");
+        }
+
+        $meetingId = !empty($proposal['meeting_id']) ? (int)$proposal['meeting_id'] : null;
+        $refDate = $this->proxyModel->resolveReferenceDate($meetingId);
+        if (!ProxyAuthorization::matchesScope($proxy, $meetingId, $refDate)) {
+            throw new RuntimeException("Η εξουσιοδότηση δεν καλύπτει τη συγκεκριμένη συνεδρίαση ή ημερομηνία.");
+        }
+
+        $grantorOrgId = (int)$proxy['grantor_organization_id'];
+        $org = $this->db->fetch("SELECT * FROM organizations WHERE id = ? AND status = 'active'", [$grantorOrgId]);
+        if (!$org) {
+            throw new RuntimeException("Ο εξουσιοδοτών φορέας δεν είναι ενεργός.");
+        }
+        if ((int)$org['is_observer']) {
+            throw new RuntimeException("Observer organizations do not have voting rights.");
+        }
+
+        $voteWeight = (float)$org['voting_weight'];
+        $option = $this->db->fetch("SELECT id, option_text FROM proposal_options WHERE id = ? AND proposal_id = ?", [$optionId, $proposalId]);
+        if (!$option) {
+            throw new InvalidArgumentException("Selected voting option does not belong to this proposal.");
+        }
+
+        // Resolve a valid users.id FK for vote_participation.cast_by_user_id
+        $actingUserId = !empty($proxy['grantor_user_id']) ? (int)$proxy['grantor_user_id'] : 0;
+        if ($actingUserId <= 0) {
+            $primary = $this->db->fetch("SELECT id FROM users WHERE organization_id = ? AND is_active = 1 ORDER BY is_primary DESC, id ASC LIMIT 1", [$grantorOrgId]);
+            $actingUserId = $primary ? (int)$primary['id'] : 1;
+        }
+
+        $proxyHolderName = (string)($proxy['proxy_name'] ?: $proxy['proxy_email']);
+        $voterSnapshot = "{$proxyHolderName} ({$proxy['proxy_email']}) [Εξουσιοδότηση]";
+
+        $this->db->beginTransactionImmediate();
+        try {
+            $existing = $this->db->fetch("
+                SELECT id, voter_name_snapshot, voted_at, idempotency_key
+                FROM vote_participation WHERE proposal_id = ? AND organization_id = ?
+            ", [$proposalId, $grantorOrgId]);
+
+            if ($existing) {
+                if ($idempotencyKey !== null && $existing['idempotency_key'] === $idempotencyKey) {
+                    $this->db->commit();
+                    return [
+                        'success' => true,
+                        'idempotent_replay' => true,
+                        'message' => 'Vote already recorded with this submission token.',
+                        'voter_name' => $existing['voter_name_snapshot'],
+                        'voted_at' => $existing['voted_at'],
+                        'is_secret' => (bool)$proposal['is_secret']
+                    ];
+                }
+                $this->db->rollBack();
+                throw new RuntimeException("Your organization has already cast its vote for this proposal by {$existing['voter_name_snapshot']}.");
+            }
+
+            $this->db->execute("
+                INSERT INTO vote_participation (
+                    proposal_id, organization_id, cast_by_user_id, voter_name_snapshot,
+                    voter_ip, idempotency_key, via_proxy, proxy_authorization_id, voted_at
+                ) VALUES (?, ?, ?, ?, ?, ?, 1, ?, CURRENT_TIMESTAMP)
+            ", [$proposalId, $grantorOrgId, $actingUserId, $voterSnapshot, $ip, $idempotencyKey, $proxyAuthorizationId]);
+
+            $receiptHash = null;
+            if ((int)$proposal['is_secret']) {
+                $secretNonce = bin2hex(random_bytes(16));
+                $receiptHash = hash('sha256', "{$proposalId}:{$optionId}:{$secretNonce}");
+                $this->db->execute("
+                    INSERT INTO anonymous_ballots (proposal_id, option_id, vote_weight, receipt_hash, created_at)
+                    VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
+                ", [$proposalId, $optionId, $voteWeight, $receiptHash]);
+            } else {
+                $this->db->execute("
+                    INSERT INTO open_ballots (proposal_id, organization_id, option_id, representative_name, vote_weight, created_at)
+                    VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+                ", [$proposalId, $grantorOrgId, $optionId, $voterSnapshot, $voteWeight]);
+            }
+
+            $this->audit->log('vote_cast_proxy_email', null, $grantorOrgId, [
+                'proposal_id' => $proposalId,
+                'proxy_id' => $proxyAuthorizationId,
+                'is_secret' => (bool)$proposal['is_secret'],
+                'vote_weight' => $voteWeight
+            ], $ip, $ua);
+
+            $this->db->commit();
+
+            $timestamp = gmdate('Y-m-d H:i:s');
+            $this->notifyProxyGrantor(
+                $grantorOrgId,
+                !empty($proxy['grantor_user_id']) ? (int)$proxy['grantor_user_id'] : null,
+                (string)$org['name'],
+                $proxyHolderName,
+                'Εξωτερικός Εξουσιοδοτημένος',
+                (string)$proposal['title'],
+                (string)$option['option_text'],
+                $timestamp,
+                (bool)$proposal['is_secret'],
+                null
+            );
+
+            return [
+                'success' => true,
+                'idempotent_replay' => false,
+                'message' => 'Your vote has been securely recorded.',
+                'receipt_hash' => $receiptHash,
+                'voter_name' => $voterSnapshot,
+                'is_secret' => (bool)$proposal['is_secret'],
+                'own_weight' => 0.0,
+                'proxy_weight' => $voteWeight,
+                'total_weight' => $voteWeight,
+                'proxy_count' => 1,
+                'proxied_organizations' => [$org['name']]
             ];
         } catch (\Throwable $e) {
             $this->db->rollBack();
@@ -232,7 +456,53 @@ class VotingService
     }
 
     /**
-     * Real-time voting status monitor (AJAX / jQuery polling)
+     * Notify original grantor member(s) that their proxy voted and WHAT choice was cast
+     */
+    private function notifyProxyGrantor(
+        int $grantorOrgId,
+        ?int $grantorUserId,
+        string $grantorOrgName,
+        string $proxyHolderName,
+        string $proxyHolderOrgName,
+        string $proposalTitle,
+        string $chosenOptionText,
+        string $timestamp,
+        bool $isSecret,
+        ?int $actorUserId
+    ): void {
+        $emails = [];
+        if ($grantorUserId) {
+            $gu = $this->db->fetch("SELECT email FROM users WHERE id = ? AND is_active = 1", [$grantorUserId]);
+            if ($gu && !empty($gu['email'])) {
+                $emails[] = $gu['email'];
+            }
+        }
+        $members = $this->db->fetchAll("SELECT email FROM users WHERE organization_id = ? AND is_active = 1", [$grantorOrgId]);
+        foreach ($members as $m) {
+            if (!empty($m['email'])) {
+                $emails[] = $m['email'];
+            }
+        }
+        $emails = array_values(array_unique($emails));
+
+        if (!empty($emails)) {
+            $this->mailer->sendProxyVoteCastAlert(
+                $emails,
+                $grantorOrgName,
+                $proxyHolderName,
+                $proxyHolderOrgName,
+                $proposalTitle,
+                $chosenOptionText,
+                $timestamp,
+                $isSecret,
+                $actorUserId,
+                $grantorOrgId
+            );
+        }
+    }
+
+    /**
+     * Real-time voting status monitor (AJAX polling)
      * Strictly hides ballot selections to prevent bandwagon bias during voting!
      */
     public function getLiveMonitorStatus(int $proposalId): array
@@ -252,7 +522,6 @@ class VotingService
 
         $participationPct = $totalEligible > 0 ? round(($totalVoted / $totalEligible) * 100, 1) : 0.0;
 
-        // List of organizations and their voting status
         $orgs = $this->db->fetchAll("
             SELECT 
                 o.id as organization_id,
@@ -262,6 +531,7 @@ class VotingService
                 o.is_president,
                 vp.voted_at,
                 vp.voter_name_snapshot,
+                vp.via_proxy,
                 CASE WHEN vp.id IS NOT NULL THEN 1 ELSE 0 END as has_voted
             FROM organizations o
             LEFT JOIN vote_participation vp ON vp.organization_id = o.id AND vp.proposal_id = ?
@@ -294,7 +564,6 @@ class VotingService
             return null;
         }
 
-        // Sealed results guard: Do not reveal tallies while vote is still open!
         if (!$forceAllow && in_array($proposal['status'], ['draft', 'open', 'paused'], true)) {
             return null;
         }
@@ -309,75 +578,39 @@ class VotingService
         $totalWeight = 0.0;
         $totalBallots = 0;
 
-        if ($isSecret) {
-            // Secret ballot tabulation from decoupled anonymous_ballots
-            $tallies = $this->db->fetchAll("
-                SELECT option_id, COUNT(*) as ballot_count, COALESCE(SUM(vote_weight), 0) as weight_sum
-                FROM anonymous_ballots
-                WHERE proposal_id = ?
-                GROUP BY option_id
-            ", [$proposalId]);
+        $table = $isSecret ? 'anonymous_ballots' : 'open_ballots';
+        $tallies = $this->db->fetchAll("
+            SELECT option_id, COUNT(*) as ballot_count, COALESCE(SUM(vote_weight), 0) as weight_sum
+            FROM {$table}
+            WHERE proposal_id = ?
+            GROUP BY option_id
+        ", [$proposalId]);
 
-            $talliesByOption = [];
-            foreach ($tallies as $t) {
-                $talliesByOption[$t['option_id']] = [
-                    'count' => (int)$t['ballot_count'],
-                    'weight' => (float)$t['weight_sum']
-                ];
-                $totalBallots += (int)$t['ballot_count'];
-                $totalWeight += (float)$t['weight_sum'];
-            }
-
-            foreach ($options as $opt) {
-                $optId = (int)$opt['id'];
-                $cnt = $talliesByOption[$optId]['count'] ?? 0;
-                $wt = $talliesByOption[$optId]['weight'] ?? 0.0;
-                $pct = $totalWeight > 0 ? round(($wt / $totalWeight) * 100, 1) : 0.0;
-
-                $results[] = [
-                    'option_id' => $optId,
-                    'option_text' => $opt['option_text'],
-                    'vote_count' => $cnt,
-                    'total_weight' => $wt,
-                    'percentage' => $pct
-                ];
-            }
-        } else {
-            // Open roll-call ballot tabulation from open_ballots
-            $tallies = $this->db->fetchAll("
-                SELECT option_id, COUNT(*) as ballot_count, COALESCE(SUM(vote_weight), 0) as weight_sum
-                FROM open_ballots
-                WHERE proposal_id = ?
-                GROUP BY option_id
-            ", [$proposalId]);
-
-            $talliesByOption = [];
-            foreach ($tallies as $t) {
-                $talliesByOption[$t['option_id']] = [
-                    'count' => (int)$t['ballot_count'],
-                    'weight' => (float)$t['weight_sum']
-                ];
-                $totalBallots += (int)$t['ballot_count'];
-                $totalWeight += (float)$t['weight_sum'];
-            }
-
-            foreach ($options as $opt) {
-                $optId = (int)$opt['id'];
-                $cnt = $talliesByOption[$optId]['count'] ?? 0;
-                $wt = $talliesByOption[$optId]['weight'] ?? 0.0;
-                $pct = $totalWeight > 0 ? round(($wt / $totalWeight) * 100, 1) : 0.0;
-
-                $results[] = [
-                    'option_id' => $optId,
-                    'option_text' => $opt['option_text'],
-                    'vote_count' => $cnt,
-                    'total_weight' => $wt,
-                    'percentage' => $pct
-                ];
-            }
+        $talliesByOption = [];
+        foreach ($tallies as $t) {
+            $talliesByOption[$t['option_id']] = [
+                'count' => (int)$t['ballot_count'],
+                'weight' => (float)$t['weight_sum']
+            ];
+            $totalBallots += (int)$t['ballot_count'];
+            $totalWeight += (float)$t['weight_sum'];
         }
 
-        // Quorum and Majority Analysis
+        foreach ($options as $opt) {
+            $optId = (int)$opt['id'];
+            $cnt = $talliesByOption[$optId]['count'] ?? 0;
+            $wt = $talliesByOption[$optId]['weight'] ?? 0.0;
+            $pct = $totalWeight > 0 ? round(($wt / $totalWeight) * 100, 1) : 0.0;
+
+            $results[] = [
+                'option_id' => $optId,
+                'option_text' => $opt['option_text'],
+                'vote_count' => $cnt,
+                'total_weight' => $wt,
+                'percentage' => $pct
+            ];
+        }
+
         $totalEligibleWeight = (float)$this->db->fetchColumn("
             SELECT COALESCE(SUM(voting_weight), 0) FROM organizations WHERE status = 'active' AND is_observer = 0
         ");
@@ -389,7 +622,6 @@ class VotingService
             $quorumAchieved = $actualTurnoutPct >= $requiredPct;
         }
 
-        // Fetch roll-call or anonymous verification receipts
         $rollCall = [];
         $verificationReceipts = [];
 
@@ -404,7 +636,6 @@ class VotingService
                 ORDER BY o.name ASC
             ", [$proposalId]);
         } else {
-            // Anonymous receipts for voter self-verification
             $verificationReceipts = $this->db->fetchAll("
                 SELECT ab.receipt_hash, po.option_text, ab.vote_weight, ab.created_at
                 FROM anonymous_ballots ab

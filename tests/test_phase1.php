@@ -40,6 +40,11 @@ function assertTest(string $desc, bool $condition): void {
 
 try {
     // 1. Database Connection & PRAGMA Verification
+    $testAdminPass = getenv('CONVOTA_ADMIN_PASSWORD') ?: '';
+    if ($testAdminPass === '') {
+        $testAdminPass = 'TestAdmin_' . bin2hex(random_bytes(8));
+        putenv("CONVOTA_ADMIN_PASSWORD={$testAdminPass}");
+    }
     $db = new Database($testDbPath);
     Database::setInstance($db);
 
@@ -92,7 +97,7 @@ try {
 
     // 5. Auth Service & Passwords
     $auth = new AuthService($db, $audit);
-    $loginRes = $auth->login('adminconvota@email.vlsi.gr', 'AdminConvota2026!');
+    $loginRes = $auth->login('adminconvota@email.vlsi.gr', $testAdminPass);
     assertTest("Admin login with valid password succeeds", $loginRes['success'] === true && $auth->isAdmin());
 
     $badLogin = $auth->login('adminconvota@email.vlsi.gr', 'WrongPassword!');
@@ -102,7 +107,7 @@ try {
     for ($i = 0; $i < 5; $i++) {
         $auth->login('adminconvota@email.vlsi.gr', 'WrongPasswordAgain!');
     }
-    $lockedLogin = $auth->login('adminconvota@email.vlsi.gr', 'AdminConvota2026!');
+    $lockedLogin = $auth->login('adminconvota@email.vlsi.gr', $testAdminPass);
     assertTest("Rate limiting triggers lockout after consecutive failures", $lockedLogin['success'] === false && str_contains($lockedLogin['error'], 'Too many'));
 
     // Clear lockout to test password reset
