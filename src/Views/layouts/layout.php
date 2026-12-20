@@ -103,10 +103,18 @@ if (!empty($currentUser)) {
     </main>
 
     <footer class="footer">
-        <p>
+        <div class="cluster" style="justify-content: center; gap: 0.75rem; margin-bottom: 0.35rem; flex-wrap: wrap;">
             <button type="button" class="btn-ghost" data-open-about style="font-weight: 700; color: var(--primary); text-decoration: underline; border: none; background: transparent; cursor: pointer; padding: 0.25rem 0.5rem; min-height: 2rem; display: inline-flex; align-items: center;">Convota</button>
-            — Εύκολο και ασφαλές σύστημα Γενικής Συνέλευσης, παρουσιών, εξουσιοδοτήσεων και ψηφοφοριών.
-        </p>
+            <span aria-hidden="true">·</span>
+            <a href="<?= url('/docs/ODIGOS_MELON_EL.pdf') ?>" target="_blank" rel="noopener">Οδηγός Μελών (PDF)</a>
+            <?php if (!empty($currentUser) && in_array($currentUser['system_role'], ['admin', 'president'], true)): ?>
+                <span aria-hidden="true">·</span>
+                <a href="<?= url('/docs/ODIGOS_DIACHEIRISTON_EL.pdf') ?>" target="_blank" rel="noopener">Οδηγός Διαχειριστών (PDF)</a>
+                <span aria-hidden="true">·</span>
+                <a href="<?= url('/docs/API_M2M.md') ?>" target="_blank" rel="noopener">API / M2M</a>
+            <?php endif; ?>
+        </div>
+        <p style="font-size: 0.85rem;">Εύκολο και ασφαλές σύστημα Γενικής Συνέλευσης, παρουσιών, εξουσιοδοτήσεων και ψηφοφοριών.</p>
     </footer>
 
     <!-- Convota About Modal -->
@@ -137,7 +145,7 @@ if (!empty($currentUser)) {
                     </p>
                 </div>
                 <div class="help-box">
-                    <p style="font-weight: 600;">Αρχιτεκτονική και υλοποίηση: Μηνάς Δασυγένης, για τον φίλο Άρη Ρεπούλια.</p>
+                    <p style="font-weight: 600;">Ιδέα, Αρχιτεκτονική και υλοποίηση: Μηνάς Δασυγένης, Αν. Καθηγητής, Τμήμα Ηλεκτρολόγων Μηχανικών και Μηχανικών Υπολογιστών, Πανεπιστήμιο Δυτικής Μακεδονίας</p>
                 </div>
             </div>
         </div>

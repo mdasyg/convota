@@ -147,6 +147,15 @@ Then navigate to: `http://localhost:8000` (or `https://` if behind a reverse pro
 - Grantors can revoke active proxies at any time and automatically receive an email confirming both **that** and **what** their proxy voted.
 - Friendly Greek UI refined for non-IT users (3-step guide, plain language, accessible controls, responsive mobile stacked tables, `ui_check.py --ux` PASS).
 
+#### Documentation, Mobile API & Fresh Install (v1.8.0)
+- **Public Greek Guides (Markdown + PDF via `md2pdf`):**
+  - Members Guide: `/docs/ODIGOS_MELON_EL.pdf` (`documentation/ODIGOS_MELON_EL.md`)
+  - Administrators Guide: `/docs/ODIGOS_DIACHEIRISTON_EL.pdf` (`documentation/ODIGOS_DIACHEIRISTON_EL.md`)
+- **M2M / Mobile REST API Guide:** `/docs/API_M2M.md` (`documentation/API_M2M.md`) — Bearer tokens (`POST /api/login`), presence, meetings, proposals, idempotent voting, results, and logout.
+- **Remember Me:** 30-day split-token `CONVOTA_REMEMBER` cookie (SHA-256 stored, rotated on reuse, deleted on `/logout`).
+- **Fresh DB Reset Tool (CLI-only):** `php scripts/init_db.php --confirm --admin-email=... --admin-password=...` wipes all data and creates only the admin account.
+- **License:** PolyForm Noncommercial License 1.0.0 with Mandatory Attribution (explicitly authorizes **GFOSS/ΕΕΛΛΑΚ**, universities, NGOs, and non-profits; docs/guides additionally under CC BY-NC-SA 4.0).
+
 ---
 
 ## Deployment & Path Portability

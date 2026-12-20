@@ -32,7 +32,12 @@ use Convota\Security\Csrf;
                 </div>
             </div>
 
-            <button type="submit" class="btn btn-primary btn-block btn-lg" style="margin-top: var(--s3);" data-busy-text="Σύνδεση…">
+            <label style="display: flex; align-items: center; gap: 0.6rem; cursor: pointer; min-height: 2.75rem; font-size: 0.92rem; color: var(--text-main);">
+                <input type="checkbox" id="remember_me" name="remember_me" value="1" style="width: 1.15rem; height: 1.15rem; accent-color: var(--primary);">
+                <span>Να παραμείνω συνδεδεμένος (30 ημέρες)</span>
+            </label>
+
+            <button type="submit" class="btn btn-primary btn-block btn-lg" style="margin-top: var(--s2);" data-busy-text="Σύνδεση…">
                 Είσοδος στη Συνέλευση
             </button>
         </form>

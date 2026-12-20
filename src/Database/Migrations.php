@@ -22,6 +22,7 @@ class Migrations
         $this->createMigrationTable();
         $this->runInitialMigration();
         $this->runProxyAuthorizationsMigration();
+        $this->runAuthTokensMigration();
     }
 
     private function createMigrationTable(): void
@@ -299,6 +300,52 @@ class Migrations
             if (!in_array('proxy_authorization_id', $colNames, true)) {
                 $this->db->query("ALTER TABLE vote_participation ADD COLUMN proxy_authorization_id INTEGER REFERENCES proxy_authorizations(id) ON DELETE SET NULL");
             }
+
+            $this->markMigrated($name);
+            $this->db->commit();
+        } catch (\Throwable $e) {
+            $this->db->rollBack();
+            throw $e;
+        }
+    }
+
+    private function runAuthTokensMigration(): void
+    {
+        $name = '003_remember_and_api_tokens';
+        if ($this->isMigrated($name)) {
+            return;
+        }
+
+        $this->db->beginTransactionImmediate();
+
+        try {
+            $this->db->query("
+                CREATE TABLE IF NOT EXISTS remember_tokens (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                    selector TEXT NOT NULL UNIQUE,
+                    token_hash TEXT NOT NULL,
+                    expires_at INTEGER NOT NULL,
+                    ip_address TEXT,
+                    user_agent TEXT,
+                    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+                )
+            ");
+            $this->db->query("CREATE INDEX IF NOT EXISTS idx_remember_user ON remember_tokens(user_id)");
+            $this->db->query("CREATE INDEX IF NOT EXISTS idx_remember_exp ON remember_tokens(expires_at)");
+
+            $this->db->query("
+                CREATE TABLE IF NOT EXISTS api_tokens (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                    label TEXT,
+                    token_hash TEXT NOT NULL UNIQUE,
+                    expires_at INTEGER NOT NULL,
+                    last_used_at DATETIME,
+                    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+                )
+            ");
+            $this->db->query("CREATE INDEX IF NOT EXISTS idx_api_tokens_user ON api_tokens(user_id)");
 
             $this->markMigrated($name);
             $this->db->commit();

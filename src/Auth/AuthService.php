@@ -113,10 +113,13 @@ class AuthService
         $this->db->execute("DELETE FROM rate_limits WHERE key = ?", [$key]);
     }
 
+    public const REMEMBER_COOKIE = 'CONVOTA_REMEMBER';
+    public const REMEMBER_LIFETIME = 2592000; // 30 days
+
     /**
-     * Authenticate user with email and password
+     * Authenticate user with email and password (supports optional Remember Me cookie)
      */
-    public function login(string $email, string $password, ?string $ip = null, ?string $ua = null): array
+    public function login(string $email, string $password, ?string $ip = null, ?string $ua = null, bool $rememberMe = false): array
     {
         $this->startSession();
         $ip = $ip ?? ($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1');
@@ -186,14 +189,224 @@ class AuthService
         $_SESSION['convota_last_activity'] = time();
 
         if ($this->audit) {
-            $this->audit->log('user_login', (int)$user['id'], $user['organization_id'] ? (int)$user['organization_id'] : null, ['email' => $email], $ip, $ua);
+            $this->audit->log('user_login', (int)$user['id'], $user['organization_id'] ? (int)$user['organization_id'] : null, ['email' => $email, 'remember_me' => $rememberMe], $ip, $ua);
+        }
+
+        if ($rememberMe) {
+            $this->issueRememberCookie((int)$user['id'], $ip, $ua);
         }
 
         return ['success' => true, 'user' => $_SESSION['convota_user']];
     }
 
     /**
-     * Terminate the session
+     * Issue a hardened split-token Remember Me cookie (selector:validator, SHA-256 stored)
+     */
+    public function issueRememberCookie(int $userId, ?string $ip = null, ?string $ua = null): string
+    {
+        $selector = bin2hex(random_bytes(12));
+        $validator = bin2hex(random_bytes(32));
+        $tokenHash = hash('sha256', $validator);
+        $expiresAt = time() + self::REMEMBER_LIFETIME;
+
+        // Clean expired tokens opportunistically
+        $this->db->execute("DELETE FROM remember_tokens WHERE expires_at < ?", [time()]);
+
+        $this->db->execute("
+            INSERT INTO remember_tokens (user_id, selector, token_hash, expires_at, ip_address, user_agent)
+            VALUES (?, ?, ?, ?, ?, ?)
+        ", [$userId, $selector, $tokenHash, $expiresAt, $ip, substr((string)$ua, 0, 250)]);
+
+        $cookieVal = $selector . ':' . $validator;
+        if (!headers_sent()) {
+            setcookie(self::REMEMBER_COOKIE, $cookieVal, [
+                'expires' => $expiresAt,
+                'path' => '/',
+                'secure' => \Convota\Security\SecurityHeaders::isHttps(),
+                'httponly' => true,
+                'samesite' => 'Strict'
+            ]);
+        }
+        $_COOKIE[self::REMEMBER_COOKIE] = $cookieVal;
+        return $cookieVal;
+    }
+
+    /**
+     * Attempt to restore a session from the Remember Me cookie (rotates validator on success)
+     */
+    public function restoreFromRememberCookie(): bool
+    {
+        $raw = $_COOKIE[self::REMEMBER_COOKIE] ?? '';
+        if (!is_string($raw) || !str_contains($raw, ':')) {
+            return false;
+        }
+        [$selector, $validator] = explode(':', $raw, 2);
+        if (strlen($selector) !== 24 || strlen($validator) !== 64) {
+            $this->clearRememberCookie();
+            return false;
+        }
+
+        $hasTable = $this->db->fetch("SELECT name FROM sqlite_master WHERE type='table' AND name='remember_tokens'");
+        if (!$hasTable) {
+            return false;
+        }
+
+        $row = $this->db->fetch("SELECT * FROM remember_tokens WHERE selector = ?", [$selector]);
+        if (!$row || (int)$row['expires_at'] < time()) {
+            if ($row) {
+                $this->db->execute("DELETE FROM remember_tokens WHERE id = ?", [(int)$row['id']]);
+            }
+            $this->clearRememberCookie();
+            return false;
+        }
+
+        if (!hash_equals((string)$row['token_hash'], hash('sha256', $validator))) {
+            // Possible token theft: revoke this selector immediately
+            $this->db->execute("DELETE FROM remember_tokens WHERE id = ?", [(int)$row['id']]);
+            $this->clearRememberCookie();
+            return false;
+        }
+
+        $user = $this->db->fetch("
+            SELECT u.*, o.name as organization_name, o.is_observer, o.voting_weight, o.is_president
+            FROM users u
+            LEFT JOIN organizations o ON u.organization_id = o.id
+            WHERE u.id = ? AND u.is_active = 1
+        ", [(int)$row['user_id']]);
+
+        if (!$user) {
+            $this->db->execute("DELETE FROM remember_tokens WHERE id = ?", [(int)$row['id']]);
+            $this->clearRememberCookie();
+            return false;
+        }
+
+        if (session_status() === PHP_SESSION_ACTIVE && !headers_sent()) {
+            @session_regenerate_id(true);
+        }
+
+        $_SESSION['convota_user'] = [
+            'id' => (int)$user['id'],
+            'email' => $user['email'],
+            'name' => $user['name'] . ' ' . $user['surname'],
+            'first_name' => $user['name'],
+            'surname' => $user['surname'],
+            'system_role' => $user['system_role'],
+            'organization_id' => $user['organization_id'] ? (int)$user['organization_id'] : null,
+            'organization_name' => $user['organization_name'],
+            'is_primary' => (bool)$user['is_primary'],
+            'is_observer' => (bool)($user['is_observer'] ?? false),
+            'auth_type' => 'user_remember'
+        ];
+        $_SESSION['convota_last_activity'] = time();
+
+        // Rotate validator for defense against replay
+        $newValidator = bin2hex(random_bytes(32));
+        $newExpires = time() + self::REMEMBER_LIFETIME;
+        $this->db->execute("
+            UPDATE remember_tokens SET token_hash = ?, expires_at = ? WHERE id = ?
+        ", [hash('sha256', $newValidator), $newExpires, (int)$row['id']]);
+
+        $newCookieVal = $selector . ':' . $newValidator;
+        if (!headers_sent()) {
+            setcookie(self::REMEMBER_COOKIE, $newCookieVal, [
+                'expires' => $newExpires,
+                'path' => '/',
+                'secure' => \Convota\Security\SecurityHeaders::isHttps(),
+                'httponly' => true,
+                'samesite' => 'Strict'
+            ]);
+        }
+        $_COOKIE[self::REMEMBER_COOKIE] = $newCookieVal;
+
+        if ($this->audit) {
+            $this->audit->log('user_login_remember_me', (int)$user['id'], $user['organization_id'] ? (int)$user['organization_id'] : null);
+        }
+
+        return true;
+    }
+
+    /**
+     * Delete DB Remember Me record (if present) and expire the cookie
+     */
+    public function clearRememberCookie(): void
+    {
+        $raw = $_COOKIE[self::REMEMBER_COOKIE] ?? '';
+        if (is_string($raw) && str_contains($raw, ':')) {
+            [$selector] = explode(':', $raw, 2);
+            $hasTable = $this->db->fetch("SELECT name FROM sqlite_master WHERE type='table' AND name='remember_tokens'");
+            if ($hasTable && $selector !== '') {
+                $this->db->execute("DELETE FROM remember_tokens WHERE selector = ?", [$selector]);
+            }
+        }
+        if (!headers_sent()) {
+            setcookie(self::REMEMBER_COOKIE, '', [
+                'expires' => time() - 42000,
+                'path' => '/',
+                'secure' => \Convota\Security\SecurityHeaders::isHttps(),
+                'httponly' => true,
+                'samesite' => 'Strict'
+            ]);
+        }
+        unset($_COOKIE[self::REMEMBER_COOKIE]);
+    }
+
+    /**
+     * Issue a Bearer API token for M2M / mobile clients
+     */
+    public function createApiToken(int $userId, string $label = 'mobile', int $lifetimeSeconds = 2592000): string
+    {
+        $raw = 'cvt_' . bin2hex(random_bytes(32));
+        $tokenHash = hash('sha256', $raw);
+        $expiresAt = time() + $lifetimeSeconds;
+        $this->db->execute("DELETE FROM api_tokens WHERE expires_at < ?", [time()]);
+        $this->db->execute("
+            INSERT INTO api_tokens (user_id, label, token_hash, expires_at)
+            VALUES (?, ?, ?, ?)
+        ", [$userId, substr($label, 0, 100), $tokenHash, $expiresAt]);
+        return $raw;
+    }
+
+    /**
+     * Authenticate an API Bearer token and return the associated user row
+     */
+    public function authenticateApiToken(string $rawToken): ?array
+    {
+        $rawToken = trim($rawToken);
+        if ($rawToken === '' || !str_starts_with($rawToken, 'cvt_')) {
+            return null;
+        }
+        $hasTable = $this->db->fetch("SELECT name FROM sqlite_master WHERE type='table' AND name='api_tokens'");
+        if (!$hasTable) {
+            return null;
+        }
+        $tokenHash = hash('sha256', $rawToken);
+        $row = $this->db->fetch("
+            SELECT t.id as token_id, t.expires_at, u.*, o.name as organization_name, o.is_observer, o.voting_weight, o.is_president
+            FROM api_tokens t
+            JOIN users u ON t.user_id = u.id
+            LEFT JOIN organizations o ON u.organization_id = o.id
+            WHERE t.token_hash = ? AND u.is_active = 1
+        ", [$tokenHash]);
+
+        if (!$row || (int)$row['expires_at'] < time()) {
+            return null;
+        }
+        $this->db->execute("UPDATE api_tokens SET last_used_at = CURRENT_TIMESTAMP WHERE id = ?", [(int)$row['token_id']]);
+        return $row;
+    }
+
+    public function revokeApiToken(string $rawToken): bool
+    {
+        $rawToken = trim($rawToken);
+        if ($rawToken === '') return false;
+        $hasTable = $this->db->fetch("SELECT name FROM sqlite_master WHERE type='table' AND name='api_tokens'");
+        if (!$hasTable) return false;
+        $this->db->execute("DELETE FROM api_tokens WHERE token_hash = ?", [hash('sha256', $rawToken)]);
+        return true;
+    }
+
+    /**
+     * Terminate the session and delete Remember Me cookie & DB token
      */
     public function logout(): void
     {
@@ -203,8 +416,11 @@ class AuthService
             $this->audit->log('user_logout', $user['id'] ?? null, $user['organization_id'] ?? null);
         }
 
+        // Always delete Remember Me DB token and expire cookie on logout
+        $this->clearRememberCookie();
+
         $_SESSION = [];
-        if (ini_get("session.use_cookies")) {
+        if (ini_get("session.use_cookies") && !headers_sent()) {
             $params = session_get_cookie_params();
             setcookie(session_name(), '', time() - 42000,
                 $params["path"], $params["domain"],
@@ -215,11 +431,14 @@ class AuthService
     }
 
     /**
-     * Get current authenticated user session data
+     * Get current authenticated user session data (auto-restoring Remember Me cookie if present)
      */
     public function user(): ?array
     {
         $this->startSession();
+        if (empty($_SESSION['convota_user']) && empty($_SESSION['convota_org_auth']) && empty($_SESSION['convota_proxy_auth'])) {
+            $this->restoreFromRememberCookie();
+        }
         return $_SESSION['convota_user'] ?? null;
     }
 

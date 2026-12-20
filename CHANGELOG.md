@@ -9,6 +9,24 @@ and this project adheres to Semantic Versioning.
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-20
+### Added
+- **Remember Me (`CONVOTA_REMEMBER`)**: Split-token selector/validator cookie (30 days, SHA-256 hashed in `remember_tokens`, rotated on reuse, deleted from DB + cookie expired on `/logout`). Migration `003_remember_and_api_tokens`.
+- **Machine-to-Machine / Mobile REST API (`documentation/API_M2M.md`, `src/Controllers/ApiController.php`)**: Added `POST /api/login` (Bearer token `cvt_...`), `POST /api/logout`, `GET /api/me`, `GET /api/meetings`, `GET /api/proposals`, `POST /api/presence`, `GET /api/results` alongside existing `/api/quorum`, `/api/voting-status`, `/api/vote`. Exempts Bearer / `X-Organization-Key` / `/api/login` from form CSRF.
+- **CLI Database Reset Tool (`scripts/init_db.php`)**: CLI-only fresh installer that wipes all data with `--confirm`, runs migrations, creates only the administrator account, and sets `www-data:www-data` ownership when run as root.
+- **Greek User Guides with Real UI Screenshots (`md2pdf`)**:
+  - `documentation/ODIGOS_MELON_EL.md` + `ODIGOS_MELON_EL.pdf` (8 pp, 5 embedded screenshots)
+  - `documentation/ODIGOS_DIACHEIRISTON_EL.md` + `ODIGOS_DIACHEIRISTON_EL.pdf` (6 embedded screenshots)
+  - Public read-only serving via `/docs/<file>` (`pdf`, `md`, `png`, `svg` allowlist) with links in the authenticated footer.
+- **Dummy Open Test Proposal**: Seeded live proposal `#2` (`[ΔΟΚΙΜΗ] Έγκριση ημερήσιας διάταξης 1ης Γενικής Συνέλευσης 2026`, `open`, secret, `yes_no_abstain`).
+- **Phase 9 Test Suite (`tests/test_phase9_features.php`)**: 16/16 PASS (total 9 phases, 211/211 PASS).
+
+### Changed
+- Translated all remaining secondary admin & auth views (`organizations/index|create|edit`, `proposals/create|monitor`, `csv/import|preview`, `audit/index`, `meetings/create`, `auth/forgot_password|reset_password`, `error`) to plain, friendly Greek with `.table--stack` (breakpoint raised to `900px` for portrait tablets).
+- Updated About modal credit text to *"Ιδέα, Αρχιτεκτονική και υλοποίηση: Μηνάς Δασυγένης, Αν. Καθηγητής, Τμήμα Ηλεκτρολόγων Μηχανικών και Μηχανικών Υπολογιστών, Πανεπιστήμιο Δυτικής Μακεδονίας"* and updated `docs/images/convota_hero_banner.svg`.
+- Updated `LICENSE` (PolyForm Noncommercial 1.0.0 with Mandatory Attribution, explicit authorization for GFOSS/ΕΕΛΛΑΚ & academic/non-profit bodies, and CC BY-NC-SA 4.0 for docs/assets; explains OSD #6 distinction).
+- Deduplicated local `agent02` backend security headers for Convota via `/etc/nginx/conf.d/prefix_map.conf` + `/etc/nginx/sites-available/default` (and allowed `/docs/*.md` when `X-Forwarded-Prefix: /convota`). Note: upstream frontend proxy `arch.ece.uowm.gr` still appends its own `SAMEORIGIN` / `1; mode=block` headers (no SSH access to frontend proxy).
+
 ## [1.7.0] - 2026-12-20
 ### Added
 - **Proxy Authorizations («Παροχή Εξουσιοδότησης»)** (`002_proxy_authorizations`, `src/Models/ProxyAuthorization.php`, `src/Controllers/ProxyController.php`, `src/Views/proxies/index.php`):

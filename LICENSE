@@ -1,12 +1,23 @@
-PolyForm Noncommercial License 1.0.0
+PolyForm Noncommercial License 1.0.0 (with Mandatory Attribution)
 
 <https://polyformproject.org/licenses/noncommercial/1.0.0>
 
-Copyright (c) 2026 Minas Dasygenis <mdasyg@vlsi.gr>
+Copyright (c) 2026 Μηνάς Δασυγένης (Minas Dasygenis) <mdasyg@vlsi.gr>
+Department of Electrical and Computer Engineering, University of Western Macedonia (UOWM), Kozani, Greece.
 
-## Purpose
+## Purpose & Attribution Requirement
 
-This license allows you to use this software for noncommercial purposes, free of charge.
+This license permits anyone to use, inspect, modify, and redistribute this software **for noncommercial purposes, free of charge**, provided clear attribution is retained:
+
+> **Ιδέα, Αρχιτεκτονική και υλοποίηση:** Μηνάς Δασυγένης, Αν. Καθηγητής,
+> Τμήμα Ηλεκτρολόγων Μηχανικών και Μηχανικών Υπολογιστών, Πανεπιστήμιο Δυτικής Μακεδονίας
+> (`https://github.com/mdasyg/convota`)
+
+Documentation, user guides (`documentation/*.md`, `documentation/*.pdf`), and visual assets are additionally licensed under **Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International (CC BY-NC-SA 4.0)** — <https://creativecommons.org/licenses/by-nc-sa/4.0/>.
+
+## Explicitly Authorized Non-Profit & Community Organizations
+
+**GFOSS / ΕΕΛΛΑΚ (Οργανισμός Ανοιχτών Τεχνολογιών — Ελεύθερο Λογισμικό / Λογισμικό Ανοιχτού Κώδικα)**, public universities, schools, research consortia, scientific societies, NGOs, cooperatives, charities, and individuals using Convota for personal, academic, educational, or non-commercial community governance are explicitly authorized and encouraged to use, self-host, adapt, and share Convota free of charge with attribution.
 
 ## Agreement
 
@@ -14,7 +25,7 @@ In order to receive this license, you have to agree to its rules. The rules of t
 
 ## Notices
 
-You must ensure that everyone who gets a copy of any part of this software from you, with or without changes, also gets the text of this license and the contributor notices.
+You must ensure that everyone who gets a copy of any part of this software from you, with or without changes, also gets the text of this license, the attribution credit, and contributor notices.
 
 ## Noncommercial Purposes
 
@@ -26,8 +37,6 @@ Conduct is not for a noncommercial purpose if:
 * you sell or lease copies of the software or modified versions of the software;
 * you use the software to run a commercial enterprise, business, or service for which paying customers are charged.
 
-Educational institutions (such as universities, schools, academic senates, and research consortia), non-profit organizations, NGOs, cooperatives, charities, and individuals using the software for personal, academic, or non-commercial community governance are explicitly authorized and encouraged to use this software free of charge.
-
 ## Commercial Licensing
 
 Any use of the software for commercial purposes (including any use that generates revenue or involves monetary transactions from end users, customers, or client organizations) is strictly prohibited under this public license.
@@ -38,13 +47,17 @@ To request permission for commercial use, commercial deployment, or to obtain a 
     Email: mdasyg@vlsi.gr
     GitHub: https://github.com/mdasyg
 
+## Note on OSI Open Source Definition
+
+Because this license restricts commercial use, it is a *source-available / noncommercial license with attribution* (not an OSI-approved license under OSD #6). If an OSI-approved license (e.g., AGPL-3.0-or-later) is ever required for a specific public-sector or GFOSS/ΕΕΛΛΑΚ consortium deployment, contact the copyright holder.
+
 ## Fair Use
 
 You may have rights under the law, including fair use, that this license cannot modify. This license does not minimize, restrict, or limit those rights.
 
 ## No Other Rights
 
-These terms do not give you any right to use any contributor's name, trademark, or logo.
+These terms do not give you any right to use any contributor's name, trademark, or logo except as required for attribution.
 
 ## Defense In Depth
 

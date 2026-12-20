@@ -4,6 +4,19 @@ Structured history of sessions, decisions, fixes, and verification results for `
 
 ---
 
+## 2026-12-20 11:15 — convota v1.8.0: Remaining Greek views, Remember Me, M2M API, CLI init tool, MD/PDF guides & license — Antigravity (Gemini Helium)
+- **Key Changes:**
+  - Translated remaining admin & auth views (`organizations/*`, `proposals/create|monitor`, `csv/*`, `audit/index`, `meetings/create`, `auth/forgot_password|reset_password`, `error`) to plain Greek; raised `.table--stack` breakpoint to `900px` and fixed footer/table link `TARGET_24` heights.
+  - Deduplicated local `agent02` backend security headers for Convota (`prefix_map.conf` + `sites-available/default`) and enabled `/docs/*.md` routing via `X-Forwarded-Prefix: /convota`. Frontend proxy `arch.ece.uowm.gr` still appends its own headers (no SSH).
+  - Added Remember Me split-token cookie (`CONVOTA_REMEMBER`, 30 days, SHA-256 hashed in `remember_tokens`, rotated on reuse, deleted on `/logout`) and Bearer M2M API tokens (`api_tokens`, migration `003_remember_and_api_tokens`).
+  - Expanded `ApiController.php` (`POST /api/login`, `POST /api/logout`, `GET /api/me`, `GET /api/meetings`, `GET /api/proposals`, `POST /api/presence`, `GET /api/results`, Bearer support on `/api/vote`) + `documentation/API_M2M.md`.
+  - Added CLI-only `scripts/init_db.php` (`--confirm`, wipes all data, keeps only admin, sets `www-data:www-data`).
+  - Created dummy open secret vote `#2` (`[ΔΟΚΙΜΗ] Έγκριση ημερήσιας διάταξης 1ης Γενικής Συνέλευσης 2026`).
+  - Updated About modal credit text + `convota_hero_banner.svg` + `LICENSE` (PolyForm NC 1.0.0 + Mandatory Attribution + explicit ΕΛΛΑΚ/non-profit/academic + CC BY-NC-SA 4.0 docs).
+  - Captured 10 real Greek screenshots (`documentation/images/guide_*.png`), authored `ODIGOS_MELON_EL.md` & `ODIGOS_DIACHEIRISTON_EL.md`, generated selectable-text PDFs with embedded images via `md2pdf` (`ODIGOS_MELON_EL.pdf` 684 KB / 5 imgs, `ODIGOS_DIACHEIRISTON_EL.pdf` 897 KB / 6 imgs), served publicly at `/docs/*` with footer links.
+  - Added `tests/test_phase9_features.php` (16/16 PASS).
+- **Verification:** `php -l` OK; 9/9 test suites PASS (211/211); live `/docs/*` HTTP 200; live M2M API login/me/proposals/logout/401 verified; `ui_check.py --ux` PASS 12/12 on `/organizations` & `/csv` (`fail=0`); PDF pages visually checked with `pdftoppm`.
+
 ## 2026-12-20 10:22 — convota v1.7.0: Παροχή Εξουσιοδότησης, non-IT Greek UX refinement, secrets migration & handoff — Antigravity (Gemini Helium)
 - **Request:** Add «Παροχή Εξουσιοδότησης» (member or external email proxy, settable by member/president/admin-secretary, meeting or date-range scope, combined vote weight, management/revocation menu, email alert to grantor stating THAT and WHAT was voted), refine UX using `Skills/ux-refinement` for non-IT users, migrate passwords/`APP_KEY` to `.secrets.env`, run UX check & handoff, verify `https://arch.ece.uowm.gr/convota`.
 - **Key Changes:**

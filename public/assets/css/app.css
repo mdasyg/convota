@@ -737,6 +737,17 @@ select.form-control {
   color: var(--text-muted);
   background: #ffffff;
 }
+.footer a, .footer button {
+  min-height: 2.75rem;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 var(--s2);
+}
+.table td a:not(.btn) {
+  min-height: 1.75rem;
+  display: inline-flex;
+  align-items: center;
+}
 
 /* Modal Dialog System (B18) */
 .convota-modal {
@@ -828,7 +839,7 @@ select.form-control {
   .btn-row--mobile-full .btn { width: 100%; }
 }
 
-@media (max-width: 640px) {
+@media (max-width: 900px) {
   .table--stack thead { display: none; }
   .table--stack, .table--stack tbody, .table--stack tr, .table--stack td {
     display: block;

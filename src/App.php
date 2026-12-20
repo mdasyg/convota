@@ -332,16 +332,21 @@ class App
             if ($path === '//') $path = '/';
         }
 
-        // 5. CSRF Defense for mutating requests
-        if (in_array($method, ['POST', 'PUT', 'DELETE'], true)) {
-            // Check if exempt (e.g. login submission has its own token validation in form)
+        // 5. CSRF Defense for mutating requests (exempt M2M API auth via Bearer / X-Organization-Key / /api/login)
+        $isApiRoute = str_starts_with($path, '/api/');
+        $hasBearerOrOrgKey = !empty($_SERVER['HTTP_AUTHORIZATION'])
+            || !empty($_SERVER['REDIRECT_HTTP_AUTHORIZATION'])
+            || !empty($_SERVER['HTTP_X_ORGANIZATION_KEY']);
+        $isCsrfExemptApi = $isApiRoute && ($path === '/api/login' || $hasBearerOrOrgKey);
+
+        if (in_array($method, ['POST', 'PUT', 'DELETE'], true) && !$isCsrfExemptApi) {
             if (!Csrf::validate()) {
                 http_response_code(403);
-                if (str_starts_with($path, '/api/')) {
+                if ($isApiRoute) {
                     header('Content-Type: application/json');
                     echo json_encode(['success' => false, 'error' => 'Invalid or missing CSRF token.']);
                 } else {
-                    $this->renderError(403, 'CSRF verification failed. Please refresh the page and try again.');
+                    $this->renderError(403, 'Η επαλήθευση ασφαλείας (CSRF) απέτυχε. Ανανεώστε τη σελίδα και δοκιμάστε ξανά.');
                 }
                 return;
             }
@@ -385,13 +390,28 @@ class App
         if ($path === '/auth/reset-password') { $authController->resetPassword(); return; }
         if ($path === '/logout') { $authController->logout(); return; }
 
-        // APIs
+        // Public Documentation Assets (/docs/<file>.pdf|.md|.png|.svg)
+        if (str_starts_with($path, '/docs/')) {
+            $rel = ltrim(substr($path, 6), '/');
+            $this->servePublicDoc($rel);
+            return;
+        }
+
+        // APIs (M2M / Mobile & Live Polling)
         if (str_starts_with($path, '/api/')) {
+            if ($path === '/api/login' && $method === 'POST') { $apiController->login(); return; }
+            if ($path === '/api/logout' && $method === 'POST') { $apiController->logout(); return; }
+            if ($path === '/api/me') { $apiController->me(); return; }
+            if ($path === '/api/meetings') { $apiController->meetings(); return; }
+            if ($path === '/api/proposals') { $apiController->proposals(); return; }
+            if ($path === '/api/presence' && $method === 'POST') { $apiController->markPresence(); return; }
             if ($path === '/api/quorum') { $apiController->quorum(); return; }
             if ($path === '/api/voting-status') { $apiController->votingStatus(); return; }
+            if ($path === '/api/results') { $apiController->results(); return; }
             if ($path === '/api/vote' && $method === 'POST') { $apiController->castVote(); return; }
             http_response_code(404);
-            echo json_encode(['error' => 'API endpoint not found.']);
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'error' => 'API endpoint not found.']);
             return;
         }
 
@@ -538,6 +558,40 @@ class App
         }
 
         require $layoutFile;
+    }
+
+    /**
+     * Serve allowlisted public documentation files from /documentation/
+     */
+    private function servePublicDoc(string $relPath): void
+    {
+        if ($relPath === '' || str_contains($relPath, '..') || str_contains($relPath, "\0")) {
+            $this->renderError(404, 'Το έγγραφο δεν βρέθηκε.');
+            return;
+        }
+        $docsRoot = realpath(__DIR__ . '/../documentation');
+        $target = $docsRoot ? realpath($docsRoot . '/' . $relPath) : false;
+        if (!$docsRoot || !$target || !str_starts_with($target, $docsRoot . DIRECTORY_SEPARATOR) || !is_file($target)) {
+            $this->renderError(404, 'Το έγγραφο δεν βρέθηκε.');
+            return;
+        }
+        $ext = strtolower(pathinfo($target, PATHINFO_EXTENSION));
+        $mimeMap = [
+            'pdf' => 'application/pdf',
+            'md' => 'text/markdown; charset=UTF-8',
+            'png' => 'image/png',
+            'svg' => 'image/svg+xml'
+        ];
+        if (!isset($mimeMap[$ext])) {
+            $this->renderError(403, 'Μη επιτρεπτός τύπος αρχείου.');
+            return;
+        }
+        header('Content-Type: ' . $mimeMap[$ext]);
+        header('Content-Length: ' . (string)filesize($target));
+        header('X-Content-Type-Options: nosniff');
+        header('Content-Disposition: inline; filename="' . basename($target) . '"');
+        readfile($target);
+        exit;
     }
 
     /**

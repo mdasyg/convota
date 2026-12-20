@@ -147,6 +147,15 @@ php -S 0.0.0.0:8000 -t public/
 - Δυνατότητα ανάκλησης ανά πάσα στιγμή και αυτόματη ειδοποίηση με email στο αρχικό μέλος ότι ψηφίστηκε **και τι ακριβώς ψήφισε**.
 - Ανανεωμένο, φιλικό ελληνικό UX για μη πληροφορικούς (οδηγός 3 βημάτων, απλή γλώσσα, προσβασιμότητα WCAG 2.2 AA, responsive πίνακες κινητών, `ui_check.py --ux` PASS).
 
+#### Οδηγοί Χρήσης, Mobile API & Εργαλείο Αρχικοποίησης (v1.8.0)
+- **Δημόσιοι Ελληνικοί Οδηγοί (Markdown + PDF μέσω `md2pdf`):**
+  - Οδηγός Μελών: `/docs/ODIGOS_MELON_EL.pdf` (`documentation/ODIGOS_MELON_EL.md`)
+  - Οδηγός Διαχειριστών: `/docs/ODIGOS_DIACHEIRISTON_EL.pdf` (`documentation/ODIGOS_DIACHEIRISTON_EL.md`)
+- **Τεκμηρίωση M2M / Mobile API:** `/docs/API_M2M.md` (`documentation/API_M2M.md`) — Bearer tokens (`POST /api/login`), παρουσίες, συνεδριάσεις, ψηφοφορίες, idempotent ψήφος, αποτελέσματα & logout.
+- **Remember Me:** cookie `CONVOTA_REMEMBER` (30 ημέρες, split-token SHA-256, rotation, πλήρης διαγραφή στο `/logout`).
+- **Εργαλείο αρχικοποίησης βάσης (CLI-only):** `php scripts/init_db.php --confirm --admin-email=... --admin-password=...` διαγράφει όλα τα δεδομένα και κρατά μόνο τον διαχειριστή.
+- **Άδεια χρήσης:** PolyForm Noncommercial License 1.0.0 με υποχρεωτική αναφορά δημιουργού (ρητή έγκριση για **ΕΛΛΑΚ**, ΑΕΙ, ΜΚΟ και μη κερδοσκοπικούς φορείς· οδηγοί επιπλέον υπό CC BY-NC-SA 4.0).
+
 ---
 
 ## Ανάπτυξη & Φορητότητα Διαδρομών

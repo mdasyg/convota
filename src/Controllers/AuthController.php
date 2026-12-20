@@ -40,15 +40,16 @@ class AuthController
     {
         $email = $_POST['email'] ?? '';
         $password = $_POST['password'] ?? '';
+        $rememberMe = !empty($_POST['remember_me']);
 
-        $res = $this->app->getAuth()->login($email, $password);
+        $res = $this->app->getAuth()->login($email, $password, null, null, $rememberMe);
 
         if (!$res['success']) {
             $this->app->setFlash('danger', $res['error']);
             redirect('/login?tab=member');
         }
 
-        $this->app->setFlash('success', "Welcome back, {$res['user']['name']}!");
+        $this->app->setFlash('success', "Καλώς ήρθατε, {$res['user']['name']}!");
         redirect('/dashboard');
     }
 
