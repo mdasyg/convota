@@ -81,3 +81,6 @@ Structured history of sessions, decisions, fixes, and verification results for `
 - Fixed `'external_email'` → `'email'` + added `resolveExternalProxyHolder()` & `pu.surname` in `src/Services/VotingService.php` for exact subject/holderLabel parity between initial and resent proxy alerts (internal & external, open & secret).
 - Added CLI-only `scripts/resend_proxy_alert.php` (ballot-blind resend after `email_failed`).
 - Extended `tests/test_phase10_audit_remediation.php` with open/secret parity & end-to-end CLI tests (**35/35 PASS**, suite **252/252 PASS**, `ZERO_POLLUTION_OK`); updated `AGENTS.md` & `auditing/Security_Audit_Convota.md`.
+
+## 2026-12-20 18:42 — convota: License switched to AGPL-3.0-or-later — Antigravity (Gemini Helium)
+- Committed owner's updated `LICENSE` (AGPL-3.0) and `NOTICE` (fixed minor typo on warranty line), updated `README.md`, `README-GR.md`, `AGENTS.md`, `documentation/API_M2M.md`, `documentation/ODIGOS_MELON_EL.md`+`.pdf`, and `documentation/ODIGOS_DIACHEIRISTON_EL.md`+`.pdf`. Commit: `21babfc`.
