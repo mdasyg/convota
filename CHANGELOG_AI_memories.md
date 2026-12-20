@@ -84,3 +84,12 @@ Structured history of sessions, decisions, fixes, and verification results for `
 
 ## 2026-12-20 18:42 — convota: License switched to AGPL-3.0-or-later — Antigravity (Gemini Helium)
 - Committed owner's updated `LICENSE` (AGPL-3.0) and `NOTICE` (fixed minor typo on warranty line), updated `README.md`, `README-GR.md`, `AGENTS.md`, `documentation/API_M2M.md`, `documentation/ODIGOS_MELON_EL.md`+`.pdf`, and `documentation/ODIGOS_DIACHEIRISTON_EL.md`+`.pdf`. Commit: `21babfc`.
+
+## 2026-12-20 18:47 — convota: Operational Hardening (HIGH-2 SOP, HIGH-4 Rotation, Watchdog/Crontab, 1280px Navbar) — Antigravity (Gemini Helium)
+- **Commit:** `6ef9bcf` (`main`, pushed to `origin`).
+- **HIGH-2 SOP:** Added pre-GA key rotation SOP to `ODIGOS_DIACHEIRISTON_EL.md`+`.pdf`, `ADMINISTRATOR_GUIDE.md`, and `AGENTS.md`.
+- **HIGH-4:** Rotated live admin password via `/auth/reset-password` UI flow (28-char random, `old_matches=false`, `new_matches=true`, tokens cleared, Playwright login verified). Updated `.secrets.env` and `/tmp/convota_test.txt` (both mode `0600`).
+- **Logs & Debug:** Truncated `data/mail.log` to `0 bytes` (`0600 www-data:www-data`, DB SHA-256 untouched); set explicit `'app' => ['debug' => false]` in `config/config.local.php` (`0640`).
+- **Watchdog/Cron:** Created `scripts/mail_watchdog.sh` (new-bytes `status:FAILED` scan, truncate-safe, iMsg alert) + `config/convota.crontab` (hourly `:17`, ready to symlink to `/etc/cron.d/convota`, includes `logrotate` block).
+- **UI:** Shortened `Διαχειριστής / Γραμματέας` → `Διαχειριστής` & tightened navbar spacing in `app.css`; verified single-row navbar at `1280×800` via remote Playwright (0 overflow/JS/network errors).
+- **Tests:** `run_all_tests.php` **10/10 PASS (252/252, `ZERO_POLLUTION_OK`)**; updated `auditing/Security_Audit_Convota.md`.
