@@ -381,10 +381,19 @@
 1. **A06.1 (Απόφαση πολιτικής):** Επίσημη έγκριση από τον υπεύθυνο συνέλευσης του πίνακα §5 (ιδίως περιπτώσεις 5–6: αν η ενημέρωση επιλογής σε μυστική ψήφο με εξουσιοδότηση παραμένει υποχρεωτική ή αν πρέπει να αφαιρεθεί).
 2. **A09.1 (Παλαιό περιεχόμενο `mail.log`):** Οι γραμμές του `/projects/convota/data/mail.log` που γράφτηκαν **πριν** τις `2026-12-20 13:17 UTC` ενδέχεται να περιέχουν δοκιμαστικά σώματα email. Κατά το production reset με `php scripts/init_db.php --confirm` το `mail.log` (και τυχόν `data/*.log`) εκκαθαρίζεται πλέον αυτόματα (`0 bytes`, `0600`).
 3. **A09.1 (Λειτουργική παρακολούθηση):** Ορισμός υπευθύνου, πολιτικής διατήρησης/περιστροφής (π.χ. `logrotate`) και συνθετικής δοκιμής παραλαβής ειδοποίησης για συμβάντα `email_failed`.
-4. **A02.2 (Frontend proxy — έτοιμη αλλαγή 1 γραμμής):** Στο `/usr/local/etc/nginx/locations/convota.conf` (FreeBSD `arch.ece.uowm.gr`), προσθήκη `proxy_hide_header Strict-Transport-Security;` μέσα στο `location ^~ /convota/` και `nginx -t && service nginx reload`. (Προαιρετικά: αναβάθμιση legacy `ssl_protocols` στο `/usr/local/etc/nginx/nginx.conf:50` — ήδη παρακάμπτεται στο `arch.ece.uowm.gr` vhost.)
+4. ~~**A02.2 (Frontend proxy — έτοιμη αλλαγή 1 γραμμής):**~~ **ΕΠΙΛΥΘΗΚΕ / VERIFIED FIXED (2026-12-20 16:45)** — Επιβεβαιώθηκε ζωντανά ότι όλες οι 7 κεφαλίδες ασφαλείας στο `https://arch.ece.uowm.gr/convota/` εκπέμπονται **ακριβώς μία φορά** (`content-security-policy`, `permissions-policy`, `referrer-policy`, `strict-transport-security`, `x-content-type-options`, `x-frame-options: DENY`, `x-xss-protection: 0`). Βλ. §8 παρακάτω.
 5. **A07.1 / HIGH-4 (Admin credential):** Επιβεβαίωση περιστροφής του παραγωγικού κωδικού διαχειριστή πριν από τη χρήση με πραγματικά δεδομένα.
 6. **Ιστορικό `835898c`:** Το αρχικό κείμενο εκείνης της αναφοράς δεν υπάρχει στο Git history — τα 2 επιπλέον ιστορικά στοιχεία εκτός `test_security_fixes.php` παραμένουν `UNVERIFIED`.
 *(Ολοκληρώθηκε: η απομόνωση όλων των παλαιών test suites από το live `data/mail.log` ολοκληρώθηκε και επαληθεύτηκε με `ZERO_POLLUTION_OK`.)*
+
+### 8. Συμπληρωματική Ενημέρωση Επαλήθευσης (2026-12-20 · Post-`47d145b`)
+
+*(Το ιστορικό baseline audit και οι προηγούμενες ενότητες διατηρούνται αυτούσιες.)*
+
+- **A02.2 — `VERIFIED FIXED`:** Ζωντανός έλεγχος με custom `User-Agent` στα endpoints `https://arch.ece.uowm.gr/convota/{,login,api/me,docs/API_M2M.md,docs/ODIGOS_MELON_EL.pdf}` επιβεβαίωσε πλήθος **`1`** για κάθε μία από τις 7 κεφαλίδες ασφαλείας (`Strict-Transport-Security`, `X-Frame-Options: DENY`, `X-XSS-Protection: 0`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`, `Content-Security-Policy`). Καμία διπλή κεφαλίδα (δεν εκπέμπει πλέον διπλό HSTS).
+- **Ενιαία θέση config (commit `47d145b`):** Το διπλότυπο αρχείο `convota.conf` στη ρίζα του αποθετηρίου διαγράφηκε· η μοναδική πηγή αλήθειας για το frontend Nginx reverse proxy είναι πλέον το `config/convota.conf`.
+- **Νέα branding/doc assets (commit `47d145b`):** Προστέθηκαν στατικά vector/raster favicons & logos (`favicon.svg`, `favicon.png`, `favicon.ico`, `apple-touch-icon.png`, `public/assets/images/convota-logo.svg`, `convota-logo-512.png`, `icon-192.png`, `documentation/images/convota_logo_guide.png`) και ανακατασκευάστηκαν οι 2 ελληνικοί οδηγοί PDF (`ODIGOS_MELON_EL.pdf`, `ODIGOS_DIACHEIRISTON_EL.pdf`) μέσω `md2pdf` v2.1.0. Δεν εισήχθη νέο ρίσκο ασφαλείας: τα SVGs είναι αμιγώς στατικά (χωρίς `<script>` ή εξωτερικές αναφορές), σερβίρονται από `'self'` υπό το υπάρχον CSP (`img-src 'self' data:`), και τα PDFs διατίθενται μέσω του allowlisted `servePublicDoc()`.
+- **Επαλήθευση μετά τις αλλαγές:** `php -l` OK, `MAIL_DRIVER=log php tests/run_all_tests.php` **10/10 PASS** (`ZERO_POLLUTION_OK`), `ui_check.py --ux` στο `/login` **6/6 PASS** (`fail=0`, 0 overflow/JS errors). Προσωρινά PHP sessions ελέγχου διαγράφηκαν.
 
 ---
 
