@@ -4,7 +4,7 @@ declare(strict_types=1);
 /**
  * Convota - Core Application Configuration
  * Real secrets (CONVOTA_APP_KEY, CONVOTA_ADMIN_PASSWORD, CONVOTA_MEMBER_PASSWORD)
- * live in /projects/LLM.Minas.ToolsMethods/.secrets.env and are supplied via
+ * live in .secrets.env (outside the web root) and are supplied via
  * environment variables or the git-ignored config/config.local.php file.
  */
 

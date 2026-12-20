@@ -46,6 +46,33 @@ body.projector-body {
 .projector-badge.open { background: var(--proj-success); color: black; }
 .projector-badge.closed { background: var(--proj-danger); color: white; }
 
+.lang-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+.lang-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 2rem;
+  padding: 0 0.55rem;
+  border-radius: 9999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-decoration: none;
+  color: #e2e8f0;
+}
+.lang-btn.is-active {
+  background: #ffffff;
+  color: #0f172a;
+}
+.lang-flag { display: block; width: 18px; height: 12px; border-radius: 2px; }
+
 .projector-card {
   background: var(--proj-card);
   border: 2px solid var(--proj-border);

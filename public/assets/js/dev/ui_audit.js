@@ -1,5 +1,5 @@
 /*! ui_audit.js v1 (2026-11-20) — in-page layout audit for agent UI tests (ROBIS).
- * Canonical copy: /projects/LLM.Minas.ToolsMethods/tools/web/ui_audit.js  ·  Guide: UI.Layout.Quality.md
+ * Layout & UX auditor script · Guide: UI.Layout.Quality.md
  * Load it ONLY when the URL contains ?uiaudit=1 (outlines + panel in the screenshot) or ?uiaudit=quiet (no overlay).
  * Results: document.title = "UIAUDIT v1 fail=N warn=M … | F:CODE selector … ; W:…" (the Playwright service returns
  * page_title) and console.warn("UIAUDIT_JSON {…}") with every finding (the service returns only

@@ -1,13 +1,15 @@
 # ==============================================================================
 # Convota — Cron schedule template (for /etc/cron.d/convota)
 #
+# Replace /path/to/convota with your installation directory outside the web root.
+#
 # To activate (when ready):
-#   chmod 644 /projects/convota/config/convota.crontab
-#   ln -s /projects/convota/config/convota.crontab /etc/cron.d/convota
+#   chmod 644 /path/to/convota/config/convota.crontab
+#   ln -s /path/to/convota/config/convota.crontab /etc/cron.d/convota
 #   systemctl reload cron   # (or service cron reload)
 #
 # Optional logrotate rule for /etc/logrotate.d/convota:
-#   /projects/convota/data/mail.log {
+#   /path/to/convota/data/mail.log {
 #       weekly
 #       rotate 12
 #       compress
@@ -23,6 +25,6 @@ PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 # Set an admin email alias below if local cron mail delivery is desired:
 MAILTO=""
 
-# Hourly watchdog: scan new bytes in /projects/convota/data/mail.log for "status":"FAILED"
-# Runs at :17 past every hour (staggered away from :07/:37 EDA watchdogs).
-17 * * * * root /projects/convota/scripts/mail_watchdog.sh >> /var/log/convota_watchdog.log 2>&1
+# Hourly watchdog: scan new bytes in data/mail.log for "status":"FAILED"
+# Runs at :17 past every hour (staggered away from :07/:37 watchdogs).
+17 * * * * root /path/to/convota/scripts/mail_watchdog.sh >> /var/log/convota_watchdog.log 2>&1

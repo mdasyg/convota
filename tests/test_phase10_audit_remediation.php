@@ -679,6 +679,45 @@ try {
         && !password_verify($cpCurrent, (string)($cpHashRow['password_hash'] ?? ''))
     );
 
+    // [i18n] Bilingual EL/EN helpers: default 'el', session switch 'en', invalid ignored, unset resets to 'el'
+    require_once __DIR__ . '/../src/helpers.php';
+    unset($_SESSION['convota_lang']);
+    $defLang = current_lang();
+    $defStr = t('Ελληνικά', 'English');
+    $_SESSION['convota_lang'] = 'en';
+    $enLang = current_lang();
+    $enStr = t('Ελληνικά', 'English');
+    $_SESSION['convota_lang'] = 'fr';
+    $invLang = current_lang();
+    $switcherHtml = lang_switcher_html('nav');
+    unset($_SESSION['convota_lang']);
+    assertP10(
+        "[i18n] Session language defaults to el, switches to en, ignores invalid, resets to el when unset",
+        $defLang === 'el' && $defStr === 'Ελληνικά'
+        && $enLang === 'en' && $enStr === 'English'
+        && $invLang === 'el'
+        && str_contains($switcherHtml, '/lang?set=el')
+        && str_contains($switcherHtml, '/lang?set=en')
+        && str_contains($switcherHtml, '<svg class="lang-flag"')
+    );
+
+    // [No-Local-Paths] Active README/docs/config contain zero /projects/ or LLM.Minas references
+    $scanTargets = [
+        __DIR__ . '/../README.md',
+        __DIR__ . '/../README-GR.md',
+        __DIR__ . '/../documentation/ADMINISTRATOR_GUIDE.md',
+        __DIR__ . '/../config/config.php',
+        __DIR__ . '/../AGENTS.md',
+    ];
+    $noLeak = true;
+    foreach ($scanTargets as $st) {
+        $txt = (string)file_get_contents($st);
+        if (str_contains($txt, '/projects/') || str_contains($txt, 'LLM.Minas')) {
+            $noLeak = false;
+        }
+    }
+    assertP10("[Hygiene] Active README/docs/config/AGENTS contain zero local /projects/ or LLM.Minas paths", $noLeak);
+
     // Audit chain intact across all operations
     assertP10("[A09.1/Chain] SHA-256 audit chain intact after Phase 10 checks", $audit->verifyChain() === true);
 

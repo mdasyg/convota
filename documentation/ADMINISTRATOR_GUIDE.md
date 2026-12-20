@@ -37,7 +37,7 @@ Welcome to the **Convota Administrator & Presidium Guide**. This guide provides 
 ### Default Credentials
 Upon initial deployment and database seeding:
 * **Administrator Email:** `adminconvota@email.vlsi.gr`
-* **Default Password:** Stored in `/projects/LLM.Minas.ToolsMethods/.secrets.env` as `$CONVOTA_ADMIN_PASSWORD` (Administrators should change this password immediately upon first login)
+* **Default Password:** Stored in `.secrets.env` outside the web root as `$CONVOTA_ADMIN_PASSWORD` (Administrators should change this password immediately upon first login)
 
 ### Accessing the Administrative Interface
 1. Navigate to the login page: `https://<your-domain>/convota/login`
@@ -245,7 +245,7 @@ Convota is built with defense-in-depth principles.
 In the `/convota/audit` log, outbound email operations display explicit status badges:
 * **`✉️ email send : SUCCESS`** (Green): Delivery accepted by Postfix/MTA.
 * **`⚠️ email send : FAILED`** (Red): Outbound delivery error, displaying the exact diagnostic reason (e.g., malformed address, MTA rejection) directly in the audit trail.
-* Outbound email events are recorded in [`data/mail.log`](file:///projects/convota/data/mail.log) (mode `0600`) as minimized JSONL metadata only (`timestamp`, `correlation_id`, `event_type`, `status`, `driver`, `recipient`, redacted `reason`) — zero body, zero subject free-text, and zero vote choice. When a proxy votes, all active members of the authorizing organization receive a **participation-only confirmation email** (never the vote choice).
+* Outbound email events are recorded in `data/mail.log` (mode `0600`, outside the web root) as minimized JSONL metadata only (`timestamp`, `correlation_id`, `event_type`, `status`, `driver`, `recipient`, redacted `reason`) — zero body, zero subject free-text, and zero vote choice. When a proxy votes, all active members of the authorizing organization receive a **participation-only confirmation email** (never the vote choice).
 
 ---
 
@@ -253,6 +253,6 @@ In the `/convota/audit` log, outbound email operations display explicit status b
 
 * **Database Backup:** Convota stores all data in SQLite at `data/convota.sqlite`. Backups can be performed while the system is running using the SQLite online backup API or standard file copying:
   ```bash
-  sqlite3 /projects/convota/data/convota.sqlite ".backup /backup/convota_$(date +%Y%m%d).sqlite"
+  sqlite3 data/convota.sqlite ".backup /backup/convota_$(date +%Y%m%d).sqlite"
   ```
 * **Nginx Configuration:** The modular reverse proxy configuration is located at `config/convota.conf` and can be placed in `/etc/nginx/locations/` or `/usr/local/etc/nginx/locations/`.

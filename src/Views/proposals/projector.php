@@ -2,7 +2,7 @@
     <div class="projector-header">
         <div>
             <div style="font-size: 1.15rem; color: var(--proj-muted); text-transform: uppercase; letter-spacing: 0.1em; font-weight: 700;">
-                CONVOTA GENERAL ASSEMBLY WALL
+                <?= t('ΟΘΟΝΗ ΓΕΝΙΚΗΣ ΣΥΝΕΛΕΥΣΗΣ CONVOTA', 'CONVOTA GENERAL ASSEMBLY WALL') ?>
             </div>
             <div class="projector-title"><?= htmlspecialchars($proposal['title']) ?></div>
         </div>
@@ -11,7 +11,7 @@
             <div class="projector-clock" id="projector-live-clock"><?= gmdate('D, d M Y H:i:s') ?> UTC</div>
             <div style="margin-top: 0.5rem;">
                 <span class="projector-badge <?= $proposal['status'] === 'open' ? 'open' : 'closed' ?>">
-                    <?= htmlspecialchars(strtoupper($proposal['status'])) ?>
+                    <?= htmlspecialchars(mb_strtoupper($proposal['status'] === 'open' ? t('ΑΝΟΙΧΤΗ', 'OPEN') : t('ΚΛΕΙΣΤΗ', 'CLOSED'), 'UTF-8')) ?>
                 </span>
             </div>
         </div>
@@ -21,7 +21,7 @@
         <!-- Big Results View -->
         <div class="projector-card">
             <h2 style="font-size: 2rem; color: var(--proj-accent); margin-bottom: 1.5rem; text-align: center;">
-                CERTIFIED BALLOT RESULTS
+                <?= t('ΠΙΣΤΟΠΟΙΗΜΕΝΑ ΑΠΟΤΕΛΕΣΜΑΤΑ ΨΗΦΟΦΟΡΙΑΣ', 'CERTIFIED BALLOT RESULTS') ?>
             </h2>
 
             <div style="display: flex; flex-direction: column; gap: 1.5rem; max-width: 900px; margin: 0 auto;">
@@ -35,7 +35,7 @@
                             <div style="background: var(--proj-success); height: 100%; width: <?= $opt['percentage'] ?>%;"></div>
                         </div>
                         <div style="font-size: 1.1rem; color: var(--proj-muted); margin-top: 0.5rem;">
-                            <?= $opt['vote_count'] ?> votes | <?= $opt['total_weight'] ?> weight
+                            <?= $opt['vote_count'] ?> <?= t('ψηφοδέλτια', 'votes') ?> | <?= $opt['total_weight'] ?> <?= t('βαρύτητα', 'weight') ?>
                         </div>
                     </div>
                 <?php endforeach; ?>
@@ -46,15 +46,15 @@
         <div class="projector-counter-grid">
             <div class="projector-counter-box">
                 <div class="projector-counter-number" id="proj-voted-count"><?= $monitor['total_voted'] ?></div>
-                <div class="projector-counter-label">Delegations Voted</div>
+                <div class="projector-counter-label"><?= t('Ψήφισαν', 'Delegations Voted') ?></div>
             </div>
             <div class="projector-counter-box">
                 <div class="projector-counter-number"><?= $monitor['total_eligible'] ?></div>
-                <div class="projector-counter-label">Eligible Delegations</div>
+                <div class="projector-counter-label"><?= t('Δικαιούχοι Φορείς', 'Eligible Delegations') ?></div>
             </div>
             <div class="projector-counter-box">
                 <div class="projector-counter-number" id="proj-pct"><?= $monitor['participation_percentage'] ?>%</div>
-                <div class="projector-counter-label">Turnout Rate</div>
+                <div class="projector-counter-label"><?= t('Συμμετοχή', 'Turnout Rate') ?></div>
             </div>
         </div>
 
@@ -62,10 +62,10 @@
         <div class="projector-card" style="margin-top: 2rem;">
             <div style="display: flex; justify-content: space-between; align-items: center;">
                 <h3 style="font-size: 1.5rem; color: var(--proj-muted); text-transform: uppercase;">
-                    Delegation Voting Status
+                    <?= t('Κατάσταση Συμμετοχής Φορέων', 'Delegation Voting Status') ?>
                 </h3>
                 <span style="font-size: 1.1rem; color: var(--proj-muted);">
-                    Ballot Selections Sealed Until Voting Ends
+                    <?= t('Οι επιλογές παραμένουν σφραγισμένες μέχρι τη λήξη', 'Ballot Selections Sealed Until Voting Ends') ?>
                 </span>
             </div>
 
@@ -73,7 +73,7 @@
                 <?php foreach ($monitor['organizations'] as $o): ?>
                     <div id="proj-org-<?= $o['organization_id'] ?>" class="projector-voter-card <?= $o['has_voted'] ? 'voted' : 'pending' ?>">
                         <span><?= htmlspecialchars($o['organization_name']) ?></span>
-                        <span class="status-text"><?= $o['has_voted'] ? 'VOTED' : 'PENDING' ?></span>
+                        <span class="status-text"><?= $o['has_voted'] ? t('ΨΗΦΙΣΕ', 'VOTED') : t('ΕΚΚΡΕΜΕΙ', 'PENDING') ?></span>
                     </div>
                 <?php endforeach; ?>
             </div>

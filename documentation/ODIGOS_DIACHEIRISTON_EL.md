@@ -105,6 +105,7 @@ A/a,name,surname,email,organization,telephone,vote_weight
 
 - **Ιστορικό (`/audit`):** Καταγράφει κάθε ενέργεια διαχείρισης, παρουσία, εξουσιοδότηση, ψήφο (χωρίς την επιλογή στις μυστικές ψηφοφορίες) και κάθε email (`ΕΠΙΤΥΧΙΑ` ή `ΑΠΟΤΥΧΙΑ` με αιτία). Η αλυσίδα SHA-256 επαληθεύεται αυτόματα.
 - **Αλλαγή κωδικού (`/auth/change-password`):** Διαθέσιμη από το υποσέλιδο για κάθε συνδεδεμένο προσωπικό λογαριασμό (ζητά τον τρέχοντα κωδικό και ανακαλεί αυτόματα Remember Me & Bearer tokens).
+- **Δίγλωσση διεπαφή (`EL` / `EN`):** Σε κάθε σελίδα (`/lang?set=el|en`) — προεπιλογή Ελληνικά, διατήρηση επιλογής σε όλο το session, επαναφορά στα Ελληνικά μετά από timeout.
 - **M2M / Mobile API:** Αναλυτική τεκμηρίωση διαθέσιμη στο `/docs/API_M2M.md` (`POST /api/login`, `GET /api/me`, `GET /api/meetings`, `POST /api/presence`, `GET /api/proposals`, `POST /api/vote`, `GET /api/results`, `POST /api/logout`).
 
 ---

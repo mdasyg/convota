@@ -2,13 +2,14 @@
 use Convota\Security\Csrf;
 ?>
 <!DOCTYPE html>
-<html lang="el">
+<html lang="<?= current_lang() ?>">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="<?= htmlspecialchars(Csrf::getToken(), ENT_QUOTES, 'UTF-8') ?>">
     <meta name="base-url" content="<?= htmlspecialchars(url('/'), ENT_QUOTES, 'UTF-8') ?>">
-    <title><?= isset($title) ? htmlspecialchars($title) . ' — ' : '' ?>Είσοδος στο Convota</title>
+    <meta name="app-lang" content="<?= current_lang() ?>">
+    <title><?= isset($title) ? htmlspecialchars($title) . ' — ' : '' ?><?= t('Είσοδος στο Convota', 'Sign in to Convota') ?></title>
     <link rel="icon" type="image/svg+xml" href="<?= url('/favicon.svg') ?>?v=2">
     <link rel="icon" type="image/png" sizes="32x32" href="<?= url('/favicon.png') ?>?v=2">
     <link rel="icon" type="image/x-icon" href="<?= url('/favicon.ico') ?>?v=2">
@@ -18,9 +19,12 @@ use Convota\Security\Csrf;
 <body class="auth-page">
     <main class="auth-card">
         <div class="auth-header">
-            <img src="<?= url('/assets/images/convota-logo.svg') ?>?v=2" alt="Λογότυπο Convota" width="72" height="72" class="brand-logo brand-logo--auth">
+            <div style="display: flex; justify-content: center; margin-bottom: var(--s2);">
+                <?= lang_switcher_html('auth') ?>
+            </div>
+            <img src="<?= url('/assets/images/convota-logo.svg') ?>?v=2" alt="<?= t('Λογότυπο Convota', 'Convota Logo') ?>" width="72" height="72" class="brand-logo brand-logo--auth">
             <h1>Convota</h1>
-            <p>Γενική Συνέλευση — Παρουσίες, Εξουσιοδοτήσεις &amp; Ψηφοφορίες</p>
+            <p><?= t('Γενική Συνέλευση — Παρουσίες, Εξουσιοδοτήσεις &amp; Ψηφοφορίες', 'General Assembly — Presence, Proxies &amp; Voting') ?></p>
         </div>
         <div class="auth-body">
             <?php if (!empty($flash)): ?>
@@ -34,7 +38,7 @@ use Convota\Security\Csrf;
     </main>
 
     <footer style="text-align: center;">
-        <button type="button" data-open-about style="color: #e2e8f0; font-size: 0.9rem; text-decoration: underline; background: transparent; border: none; cursor: pointer; min-height: 2.75rem; padding: 0.5rem 0.75rem; display: inline-flex; align-items: center;">Σχετικά με το Convota</button>
+        <button type="button" data-open-about style="color: #e2e8f0; font-size: 0.9rem; text-decoration: underline; background: transparent; border: none; cursor: pointer; min-height: 2.75rem; padding: 0.5rem 0.75rem; display: inline-flex; align-items: center;"><?= t('Σχετικά με το Convota', 'About Convota') ?></button>
     </footer>
 
     <!-- Convota About Modal -->
@@ -43,22 +47,22 @@ use Convota\Security\Csrf;
         <div class="convota-modal-content">
             <div class="convota-modal-header">
                 <div class="cluster">
-                    <img src="<?= url('/assets/images/convota-logo.svg') ?>?v=2" alt="Λογότυπο Convota" width="48" height="48" class="brand-logo brand-logo--modal">
+                    <img src="<?= url('/assets/images/convota-logo.svg') ?>?v=2" alt="<?= t('Λογότυπο Convota', 'Convota Logo') ?>" width="48" height="48" class="brand-logo brand-logo--modal">
                     <div>
                         <h2 id="convota-about-title" style="font-size: 1.25rem; font-weight: 800; color: var(--primary);">Convota</h2>
-                        <p style="font-size: 0.85rem; color: var(--text-muted);">Ψηφίζουμε μαζί — Πλατφόρμα Γενικής Συνέλευσης</p>
+                        <p style="font-size: 0.85rem; color: var(--text-muted);"><?= t('Ψηφίζουμε μαζί — Πλατφόρμα Γενικής Συνέλευσης', 'Voting Together — General Assembly Platform') ?></p>
                     </div>
                 </div>
-                <button type="button" class="convota-modal-close" data-close-about aria-label="Κλείσιμο παραθύρου">&times;</button>
+                <button type="button" class="convota-modal-close" data-close-about aria-label="<?= t('Κλείσιμο παραθύρου', 'Close dialog') ?>">&times;</button>
             </div>
             <div class="convota-modal-body stack">
                 <p style="font-size: 0.92rem; color: var(--text-main);">
-                    Ένα απλό και ασφαλές σύστημα για όλους, για να επιβεβαιώνετε παρουσία, να δίνετε εξουσιοδότηση και να συμμετέχετε σε ψηφοφορίες συνέλευσης.
+                    <?= t('Ένα απλό και ασφαλές σύστημα για όλους, για να επιβεβαιώνετε παρουσία, να δίνετε εξουσιοδότηση και να συμμετέχετε σε ψηφοφορίες συνέλευσης.', 'A simple and secure system for everyone to confirm attendance, grant proxy authorizations, and participate in assembly voting.') ?>
                 </p>
                 <div class="help-box">
                     <p style="font-weight: 600;">
-                        Ιδέα, Αρχιτεκτονική και υλοποίηση: Μηνάς Δασυγένης, Αν. Καθηγητής, Τμήμα Ηλεκτρολόγων Μηχανικών και Μηχανικών Υπολογιστών, Πανεπιστήμιο Δυτικής Μακεδονίας<br>
-                        Εργαστήριο Ρομποτικής, Ενσωματωμένων και Ολοκληρωμένων Συστημάτων<br>
+                        <?= t('Ιδέα, Αρχιτεκτονική και υλοποίηση: Μηνάς Δασυγένης, Αν. Καθηγητής, Τμήμα Ηλεκτρολόγων Μηχανικών και Μηχανικών Υπολογιστών, Πανεπιστήμιο Δυτικής Μακεδονίας', 'Idea, Architecture & Implementation: Minas Dasygenis, Associate Professor, Dept. of Electrical & Computer Engineering, University of Western Macedonia') ?><br>
+                        <?= t('Εργαστήριο Ρομποτικής, Ενσωματωμένων και Ολοκληρωμένων Συστημάτων', 'Laboratory of Robotics, Embedded and Integrated Systems (ROBIS)') ?><br>
                         <a href="http://arch.ece.uowm.gr" target="_blank" rel="noopener">http://arch.ece.uowm.gr</a>
                     </p>
                 </div>

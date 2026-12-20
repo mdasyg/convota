@@ -20,7 +20,7 @@ export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 export LC_ALL=C
 umask 027
 
-PROJECT_DIR="/projects/convota"
+PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LOG_FILE="${PROJECT_DIR}/data/mail.log"
 STATE_FILE="/var/lib/convota/mail_watchdog.offset"
 IMSG_BIN="/root/imsg-notify.sh"
@@ -119,7 +119,7 @@ MSG="WARN [convota mail_watchdog] $(date '+%Y-%m-%d %H:%M:%S'): ${RESULT} in ${L
 echo "$MSG"
 
 if [[ "$DRY_RUN" -eq 0 && -x "$IMSG_BIN" ]]; then
-    "$IMSG_BIN" '[convota | /projects/convota] Αποτυχία αποστολής email (email_failed)' "$MSG" || true
+    "$IMSG_BIN" '[convota] Αποτυχία αποστολής email (email_failed)' "$MSG" || true
 fi
 
 exit 1

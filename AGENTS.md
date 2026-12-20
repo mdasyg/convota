@@ -1,6 +1,6 @@
 # AGENTS.md — Convota Developer & AI Agent Guidelines
 
-> Last sync: 2026-12-20 15:20 (Antigravity / Gemini Helium) · Tier 2 · Bootstrap: /projects/LLM.Minas.ToolsMethods/Bootstrap.md
+> Last sync: 2026-12-20 19:00 (Antigravity / Gemini Helium) · Tier 2 · Bootstrap: toolkit `Bootstrap.md`
 
 ---
 
@@ -9,10 +9,10 @@
 - **Tier:** 2 (single PHP web application + SQLite WAL).
 - **Branch / Remote:** `main` · `https://github.com/mdasyg/convota`.
 - **Stack:** PHP `8.4.28` (no Node/npm), SQLite (WAL mode, `data/convota.sqlite`), vanilla JS, responsive CSS (`UI.Layout.Quality.md` B1–B20).
-- **Hosting Mode:** `local-live` on `10.100.8.102` (`agent02`), symlink `/var/www/convota -> /projects/convota/public`, prefix mapped in `/etc/nginx/conf.d/prefix_map.conf`.
+- **Hosting Mode:** `local-live` on `10.100.8.102` (`agent02`), symlink `/var/www/convota -> <convota-root>/public`, prefix mapped in `/etc/nginx/conf.d/prefix_map.conf`.
   - Local URL: `http://10.100.8.102/convota/`
   - Public URL: `https://arch.ece.uowm.gr/convota/` (HTTPS front proxy, `config/convota.conf`)
-- **Secrets (names only — values live in `/projects/LLM.Minas.ToolsMethods/.secrets.env`, mode 600):**
+- **Secrets (names only — values live in `.secrets.env` outside the web root, mode 600):**
   - `CONVOTA_APP_KEY` (also synced to git-ignored `config/config.local.php`, mode `640 root:www-data` for PHP-FPM HMAC verification)
   - `CONVOTA_ADMIN_USER`, `CONVOTA_ADMIN_PASSWORD`
   - `CONVOTA_MEMBER_USER`, `CONVOTA_MEMBER_PASSWORD`
@@ -24,10 +24,10 @@
 ## 2. MANDATORY OPERATIONAL WORKFLOWS & PIPELINES
 - **Git Cycle:** `git pull origin main` → edits → tests + Playwright/UX checks → `git add <specific files>` → Conventional Commit (`feat/fix/docs/chore(scope): summary`) → `git push origin main` → report commit hash. Keep `README.md` and `README-GR.md` in sync in the same commit.
 - **Test Matrix:**
-  - *Syntax & Backend:* `php -l` on modified PHP files + `MAIL_DRIVER=log php tests/run_all_tests.php` (10 phases, 253/253 PASS, zero leftover `test_*.sqlite` / `test_*.log`, zero live `data/mail.log` pollution).
-  - *Web / Playwright & UX:* NO local browsers allowed. Use remote Playwright (`http://10.100.9.111:3000/execute`) via `/projects/LLM.Minas.ToolsMethods/tools/ui_check.py --ux` inside `(ulimit -v 2097152 && timeout -k 10 15m ...)`. `overflow_elements == []`, `page_js_errors == []`, audit `fail=0` across all 6 profiles (desktop 1920×1080, laptop 1024×768, Pixel 5, 320×640, landscape, tablet). Inspect clean screenshots and follow `UI.Layout.Quality.md` §4 + `UX.Testing.md` U1–U14. Always destroy temporary sessions/cookie files in `finally`.
+  - *Syntax & Backend:* `php -l` on modified PHP files + `MAIL_DRIVER=log php tests/run_all_tests.php` (10 phases, 255/255 PASS, zero leftover `test_*.sqlite` / `test_*.log`, zero live `data/mail.log` pollution).
+  - *Web / Playwright & UX:* NO local browsers allowed. Use remote Playwright (`http://10.100.9.111:3000/execute`) via the toolkit `tools/ui_check.py --ux` inside `(ulimit -v 2097152 && timeout -k 10 15m ...)`. `overflow_elements == []`, `page_js_errors == []`, audit `fail=0` across all 6 profiles (desktop 1920×1080, laptop 1024×768, Pixel 5, 320×640, landscape, tablet). Inspect clean screenshots and follow `UI.Layout.Quality.md` §4 + `UX.Testing.md` U1–U14. Always destroy temporary sessions/cookie files in `finally`.
   - *Proxy / Custom UA:* Send custom `User-Agent` to `arch.ece.uowm.gr` (bot trap gzip bomb).
-- **Completion:** Append one-line entry to `/root/AI_agent-cli.log`, structured entry to `/root/AI_agent-cli_memories.md` and `/projects/convota/CHANGELOG_AI_memories.md`, then dispatch one Greek iMsg via `/root/imsg-notify.sh '[convota | /projects/convota] <τίτλος>' '<2-3 προτάσεις>'` and verify exit code `0`.
+- **Completion:** Append one-line entry to global agent log, structured entry to global and project `CHANGELOG_AI_memories.md`, then dispatch one Greek iMsg via `/root/imsg-notify.sh '[convota] <τίτλος>' '<2-3 προτάσεις>'` and verify exit code `0`.
 - **Remote builds:** N/A (PHP/SQLite interpreted web app).
 - **Release & deploy:** `local-live` (changes take effect immediately; DB migrations run automatically via `Migrations::run()` on request).
 - **Helper agents:** Only on explicit user command (`HelperAgents.Codex.Antigravity.md`).
@@ -37,24 +37,24 @@
 ## 3. Local Build, Run & Test Commands
 ```bash
 # Pull latest
-git -C /projects/convota pull origin main
+git pull origin main
 
 # Syntax check all PHP files
-for f in $(find /projects/convota/src /projects/convota/config /projects/convota/tests -name '*.php' | sort); do php -l "$f" || exit 1; done
+for f in $(find src config tests scripts -name '*.php' | sort); do php -l "$f" || exit 1; done
 
-# Full test suite (Phases 1–9) with toolkit secrets loaded
-set -a && . /projects/LLM.Minas.ToolsMethods/.secrets.env && set +a
-MAIL_DRIVER=log php /projects/convota/tests/run_all_tests.php
+# Full test suite (Phases 1–10) with secrets loaded from .secrets.env (outside web root)
+set -a && . /path/to/.secrets.env && set +a
+MAIL_DRIVER=log php tests/run_all_tests.php
 
 # Fresh database reset (CLI only — wipes ALL data, keeps ONLY admin)
-php /projects/convota/scripts/init_db.php --confirm --admin-email="admin@org.gr" --admin-password="<PASS>"
+php scripts/init_db.php --confirm --admin-email="admin@org.gr" --admin-password="<PASS>"
 
 # Remote Playwright + layout audit on public login page
-cd /tmp && (ulimit -v 2097152 && timeout -k 10 15m python3 /projects/LLM.Minas.ToolsMethods/tools/ui_check.py \
+cd /tmp && (ulimit -v 2097152 && timeout -k 10 15m python3 <toolkit>/tools/ui_check.py \
   https://arch.ece.uowm.gr/convota/login --name convota-login --ux)
 
 # Handoff verification
-bash /projects/LLM.Minas.ToolsMethods/tools/handoff_check.sh /projects/convota
+bash <toolkit>/tools/handoff_check.sh .
 ```
 
 ---
@@ -87,7 +87,7 @@ N/A — Tier 2 (single unified PHP web application).
 
 ## 6. Development Rules & Security Boundaries
 - **No plaintext secrets in Git:** Never commit passwords, tokens, or `APP_KEY`. All tests read env vars or generate ephemeral test values.
-- **UI/UX Rules:** Primary user-facing screens use plain, jargon-free Greek (`<html lang="el">`), 24-hour time (`HH:mm:ss`, `'el-GR', {hour12:false}`), responsive `.table--stack` tables, 44px touch targets on mobile/tablet, `:focus-visible` outlines, and `public/assets/js/dev/ui_audit.js` loaded only with `?uiaudit=`.
+- **UI/UX Rules:** Bilingual UI (`el` default, `en` switchable on every page via `/lang?set=el|en` with inline SVG flags, persisted in `$_SESSION['convota_lang']`, resets to `el` after session timeout), 24-hour time (`HH:mm:ss`, `'el-GR', {hour12:false}`), responsive `.table--stack` tables, 44px touch targets on mobile/tablet, `:focus-visible` outlines, and `public/assets/js/dev/ui_audit.js` loaded only with `?uiaudit=`.
 - **Session Security:** `AuthService::startSession()` checks `SecurityHeaders::isHttps()` so `CONVOTA_SESSID` sets `secure; HttpOnly; SameSite=Strict` behind `arch.ece.uowm.gr`.
 - **Zero-pollution:** Never leave `test_*.sqlite`, `test_*.log`, cookie files, or test PHP sessions.
 - **Approval required:** Deleting production data, wiping `convota.sqlite`, schema drops, or sending real external emails outside `convota@email.vlsi.gr`.
@@ -110,15 +110,15 @@ N/A — Tier 2 (single unified PHP web application).
 ## 8. NEXT SESSION HANDOFF
 - **Completed in last session:** 2026-12-20 (`v1.8.1`) — Remediated OWASP Top 10:2025 audit findings from `auditing/Security_Audit_Convota.md`: A02.1 least-privilege `data/` permissions (`2770` dir, `0660` DB/WAL/SHM, `0600` `mail.log`, `0640` `config.local.php`, separated private `data/` in `pull-push.sh`, updated `init_db.php` & `Database.php` + live tree), A09.1 minimized JSONL mail/audit logging + `MailerService::enableCapture()`/`redactSecrets()`, A03.1 `VERSION` single source of truth (`1.8.1`), A07.1 password-reset revocation of `remember_tokens` & `api_tokens`, A06.1 explicit proxy secrecy notices in Greek (`ballot.php`, `proxies/index.php`), Phase 10 isolated controller/edge-case test suite (`tests/test_phase10_audit_remediation.php`), updated `test_phase4.php`/`test_phase8_proxies.php`/`test_security_fixes.php`, and appended full Remediation Response & Verification Log to `auditing/Security_Audit_Convota.md`.
 - **Verified status:**
-  - All 10 PHP test suites pass (`253/253` PASS, `0` FAIL; Phase 10: `36/36`); zero live `data/mail.log` pollution verified.
+  - All 10 PHP test suites pass (`255/255` PASS, `0` FAIL; Phase 10: `38/38`); zero live `data/mail.log` pollution verified.
   - Live `https://arch.ece.uowm.gr/convota/{,login,api/me,docs/API_M2M.md,docs/ODIGOS_MELON_EL.pdf}`: all 7 security headers emitted strictly once (`Strict-Transport-Security`, `X-Frame-Options: DENY`, `X-XSS-Protection: 0`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`, `Content-Security-Policy`); `CONVOTA_SESSID` flags: `secure; HttpOnly; SameSite=Strict`.
   - Active PHP-FPM 8.4 verified: `display_errors = Off`, `display_startup_errors = Off`, `log_errors = On`, `expose_php = Off`, `config.local.php` `app.debug` unset (inherits `false`).
   - `tools/ui_check.py --ux` on `https://arch.ece.uowm.gr/convota/login`: **6/6 PASS** (`fail=0`, `warn=0`, zero overflow/JS errors). Contact sheet visually inspected.
-  - Live `/projects/convota/data/` verified `2770`/`0660`/`0600` (`www-data:www-data`).
+  - Live `data/` verified `2770`/`0660`/`0600` (`www-data:www-data`).
 - **Git & uncommitted changes:** Branch `main`, clean working tree.
 - **License:** `AGPL-3.0-or-later` (`LICENSE`, `NOTICE`).
 - **Pending user decisions:** Optionally symlink `config/convota.crontab` → `/etc/cron.d/convota` and install the included `logrotate` block when ready.
-- **Exact resumption point:** `/projects/convota/documentation/ODIGOS_MELON_EL.md` & `/projects/convota/src/Controllers/ApiController.php`.
+- **Exact resumption point:** `documentation/ODIGOS_MELON_EL.md` & `src/Controllers/ApiController.php`.
 - **Immediate next steps:**
   1. Test a live end-to-end proxy flow manually in the browser with `convota@email.vlsi.gr` if desired.
   2. Translate remaining admin views (`organizations/*`, `proposals/create|monitor`, `csv/*`, `audit/*`) to Greek if approved.

@@ -394,6 +394,35 @@ class App
         $apiController = new \Convota\Controllers\ApiController($this);
         $proxyController = new \Convota\Controllers\ProxyController($this);
 
+        // Public Language Switcher (persists EL/EN in session; safe same-origin redirect)
+        if ($path === '/lang') {
+            $this->auth->startSession();
+            $reqLang = $_GET['set'] ?? '';
+            if (in_array($reqLang, ['el', 'en'], true)) {
+                $_SESSION['convota_lang'] = $reqLang;
+            }
+            $fallback = $this->auth->user() ? '/dashboard' : '/login';
+            $target = $fallback;
+            $referer = $_SERVER['HTTP_REFERER'] ?? '';
+            if ($referer !== '') {
+                $refParts = parse_url($referer);
+                $reqHost = strtolower(explode(':', $_SERVER['HTTP_HOST'] ?? '')[0]);
+                $refHost = strtolower((string)($refParts['host'] ?? ''));
+                if ($refHost === '' || $refHost === $reqHost) {
+                    $refPath = (string)($refParts['path'] ?? '/');
+                    $bp = self::detectBasePath();
+                    if ($bp !== '' && str_starts_with($refPath, $bp)) {
+                        $refPath = substr($refPath, strlen($bp)) ?: '/';
+                    }
+                    if (str_starts_with($refPath, '/') && !str_starts_with($refPath, '//') && $refPath !== '/lang') {
+                        $target = $refPath . (!empty($refParts['query']) ? '?' . $refParts['query'] : '');
+                    }
+                }
+            }
+            self::redirectUrl($target);
+            return;
+        }
+
         // Public Auth Routes
         if ($path === '/login') { $authController->login(); return; }
         if ($path === '/auth/login' && $method === 'POST') { $authController->processUserLogin(); return; }

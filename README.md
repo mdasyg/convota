@@ -93,6 +93,7 @@
   - **Άμεση ενημέρωση με email (μόνο συμμετοχή):** όταν ψηφίζει κάποιος με εξουσιοδότηση, όλα τα ενεργά μέλη του εξουσιοδοτούντος φορέα λαμβάνουν email **επιβεβαίωσης συμμετοχής μόνο** — **ποτέ** την επιλογή ψήφου.
   - **Ανάκληση:** οποιοδήποτε μέλος/πρόεδρος/διαχειριστής μπορεί να αποσύρει ενεργή εξουσιοδότηση.
 - **Μυστικές & Ονομαστικές Ψηφοφορίες:** `anonymous_ballots` χωρίς κανένα FK προς χρήστη/φορέα, SHA-256 απόδειξη ψήφου, idempotent API, σφραγισμένα αποτελέσματα μέχρι τη λήξη, λειτουργία projector.
+- **Δίγλωσση διεπαφή (EL / EN):** Προεπιλογή Ελληνικά (`el`) με επιλογέα γλώσσας (σημαίες SVG `EL` / `EN`) σε **κάθε** σελίδα (`/lang?set=el|en`)· η επιλογή διατηρείται σε όλο το session και επανέρχεται στα Ελληνικά μετά από λήξη/timeout του session.
 - **Ασφάλεια, Αλλαγή κωδικού & Remember Me:** `/auth/change-password` (αλλαγή τρέχοντος κωδικού για συνδεδεμένους χρήστες με αυτόματη ανάκληση tokens), `CONVOTA_REMEMBER` split-token cookie (30 ημέρες, SHA-256, rotation, πλήρης διαγραφή στο `/logout`), Argon2id, CSP nonces, CSRF, rate limiting, αλυσίδα ελέγχου SHA-256 (`audit_logs`).
 - **Έξυπνη Εισαγωγή/Εξαγωγή CSV:** αυτόματος εντοπισμός ίδιων γραμμών, κόκκινη προειδοποίηση συγκρούσεων, υπογραφή HMAC-SHA256.
 - **Machine-to-Machine / Mobile API (`/api/*`):** Bearer tokens (`POST /api/login`, `/logout`, `/me`, `/meetings`, `/proposals`, `/presence`, `/quorum`, `/voting-status`, `/vote`, `/results`) — πλήρης οδηγός: [`documentation/API_M2M.md`](documentation/API_M2M.md).
@@ -105,7 +106,7 @@
 ### Γρήγορη Εκκίνηση & Αρχικοποίηση Βάσης (CLI)
 ```bash
 # Τοπική εκτέλεση
-cd /projects/convota
+cd convota
 php -S 0.0.0.0:8000 -t public/
 
 # Καθαρή αρχικοποίηση βάσης (διαγράφει ΟΛΑ τα δεδομένα, αφήνει μόνο τον admin)
@@ -117,7 +118,7 @@ php scripts/init_db.php --confirm \
 MAIL_DRIVER=log php tests/run_all_tests.php
 ```
 
-> **Δοκιμαστικοί λογαριασμοί & μυστικά:** Οι κωδικοί (`$CONVOTA_ADMIN_PASSWORD`, `$CONVOTA_MEMBER_PASSWORD`) και το `$CONVOTA_APP_KEY` **δεν** αποθηκεύονται στο Git — φυλάσσονται στο `/projects/LLM.Minas.ToolsMethods/.secrets.env` (και τοπικά στο git-ignored `config/config.local.php`). Εγκεκριμένα test emails: `adminconvota@email.vlsi.gr` (admin) και `convota@email.vlsi.gr` (πρόεδρος/μέλη).
+> **Δοκιμαστικοί λογαριασμοί & μυστικά:** Οι κωδικοί (`$CONVOTA_ADMIN_PASSWORD`, `$CONVOTA_MEMBER_PASSWORD`) και το `$CONVOTA_APP_KEY` **δεν** αποθηκεύονται στο Git — φυλάσσονται σε `.secrets.env` εκτός web root (και τοπικά στο git-ignored `config/config.local.php`). Εγκεκριμένα test emails: `adminconvota@email.vlsi.gr` (admin) και `convota@email.vlsi.gr` (πρόεδρος/μέλη).
 
 ### Δημιουργός & Άδεια Χρήσης
 **Ιδέα, Αρχιτεκτονική και υλοποίηση:** Μηνάς Δασυγένης, Αν. Καθηγητής, Τμήμα Ηλεκτρολόγων Μηχανικών και Μηχανικών Υπολογιστών, Πανεπιστήμιο Δυτικής Μακεδονίας  
@@ -151,6 +152,7 @@ Designed for universities, academic senates, research consortia, associations, c
   - **Secret Decoupled Ballot:** `anonymous_ballots` contains zero foreign keys to voters or organizations; voters receive SHA-256 receipts for independent verification.
   - **Open Roll-Call Ballot:** records organization and representative name in public minutes after closing.
   - Deterministic state machine (`DRAFT → OPEN ⇌ PAUSED → CLOSED → ARCHIVED`), idempotent voting API, sealed results during voting, projector mode.
+- **Bilingual UI (EL / EN):** Greek (`el`) default with an inline SVG flag switcher (`EL` / `EN`) on **every** page (`/lang?set=el|en`); selection persists for the entire session and resets to Greek after session timeout.
 - **Security, Password Change & Remember Me:** Logged-in `/auth/change-password` (verifies current password and revokes persistent tokens), 30-day split-token `CONVOTA_REMEMBER` cookie (SHA-256 stored, rotated on reuse, deleted on `/logout`), Argon2id hashing, CSP nonces, CSRF defense, rate limiting, `mail.log` secret redaction, tamper-evident SHA-256 `audit_logs` chain.
 - **Smart CSV Import/Export:** detects identical rows, highlights cross-organization conflicts in red, signs preview payloads with HMAC-SHA256.
 - **M2M / Mobile REST API (`/api/*`):** Bearer tokens (`POST /api/login`, `/logout`, `/me`, `/meetings`, `/proposals`, `/presence`, `/quorum`, `/voting-status`, `/vote`, `/results`). See [`documentation/API_M2M.md`](documentation/API_M2M.md).
@@ -158,7 +160,7 @@ Designed for universities, academic senates, research consortia, associations, c
 ### Quickstart & CLI Database Reset
 ```bash
 # Local dev server
-cd /projects/convota
+cd convota
 php -S 0.0.0.0:8000 -t public/
 
 # Factory reset database (CLI only — wipes ALL data, creates ONLY admin)
@@ -170,7 +172,7 @@ php scripts/init_db.php --confirm \
 MAIL_DRIVER=log php tests/run_all_tests.php
 ```
 
-> **Test Credentials & Secrets:** Real passwords (`$CONVOTA_ADMIN_PASSWORD`, `$CONVOTA_MEMBER_PASSWORD`) and `$CONVOTA_APP_KEY` are never committed to Git; they live in `/projects/LLM.Minas.ToolsMethods/.secrets.env` (and git-ignored `config/config.local.php`). Approved test mailboxes: `adminconvota@email.vlsi.gr` (admin) and `convota@email.vlsi.gr` (president/members).
+> **Test Credentials & Secrets:** Real passwords (`$CONVOTA_ADMIN_PASSWORD`, `$CONVOTA_MEMBER_PASSWORD`) and `$CONVOTA_APP_KEY` are never committed to Git; they live in `.secrets.env` outside the web root (and git-ignored `config/config.local.php`). Approved test mailboxes: `adminconvota@email.vlsi.gr` (admin) and `convota@email.vlsi.gr` (president/members).
 
 ### Deployment (Subpath & Root Portability)
 Convota works seamlessly under either a subpath (`https://arch.ece.uowm.gr/convota/`) or a root domain (`http://localhost:8000/`). Use the included [`config/convota.conf`](config/convota.conf) snippet for frontend Nginx reverse proxies (propagating `X-Forwarded-Proto`, `X-Forwarded-Host`, and `X-Forwarded-Prefix: /convota`).

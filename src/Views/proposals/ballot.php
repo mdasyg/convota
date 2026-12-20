@@ -9,9 +9,9 @@ $incomingProxies = !empty($effectiveWeight['incoming_proxies']) ? $effectiveWeig
 <div style="max-width: 780px; margin: 0 auto;">
     <div class="stack" style="margin-bottom: var(--s5);">
         <div class="cluster">
-            <span class="badge badge-success">Ψηφοφορία ανοιχτή</span>
+            <span class="badge badge-success"><?= t('Ψηφοφορία ανοιχτή', 'Voting open') ?></span>
             <span class="badge <?= $proposal['is_secret'] ? 'badge-primary' : 'badge-info' ?>">
-                <?= $proposal['is_secret'] ? 'Μυστική ψηφοφορία' : 'Ονομαστική ψηφοφορία' ?>
+                <?= $proposal['is_secret'] ? t('Μυστική ψηφοφορία', 'Secret ballot') : t('Ονομαστική ψηφοφορία', 'Open ballot') ?>
             </span>
         </div>
         <h1 style="font-size: clamp(1.35rem, 2.5vw, 1.8rem); font-weight: 800; color: var(--primary);">
@@ -29,30 +29,30 @@ $incomingProxies = !empty($effectiveWeight['incoming_proxies']) ? $effectiveWeig
         <div class="card-body">
             <div class="cluster cluster--between">
                 <div>
-                    <div class="form-text" style="font-weight: 700;">Ψηφίζετε ως</div>
+                    <div class="form-text" style="font-weight: 700;"><?= t('Ψηφίζετε ως', 'Voting as') ?></div>
                     <div style="font-size: 1.08rem; font-weight: 700; color: var(--text-main);">
                         <?= htmlspecialchars($org['name']) ?> — <?= htmlspecialchars($userName) ?>
                     </div>
                 </div>
                 <span class="badge badge-primary" style="font-size: 0.9rem; padding: 0.4rem 0.85rem;">
-                    Βαρύτητα: <?= htmlspecialchars((string)$totalWeight) ?> <?= $totalWeight == 1.0 ? 'ψήφος' : 'ψήφοι' ?>
+                    <?= t('Βαρύτητα:', 'Weight:') ?> <?= htmlspecialchars((string)$totalWeight) ?> <?= $totalWeight == 1.0 ? t('ψήφος', 'vote') : t('ψήφοι', 'votes') ?>
                 </span>
             </div>
 
             <?php if (!empty($incomingProxies)): ?>
                 <div class="help-box" style="border-left-color: var(--success); background: var(--success-bg); border-color: var(--success-border);">
-                    <strong>Η ψήφος σας μετράει ενισχυμένη λόγω εξουσιοδότησης!</strong>
+                    <strong><?= t('Η ψήφος σας μετράει ενισχυμένη λόγω εξουσιοδότησης!', 'Your vote carries combined proxy weight!') ?></strong>
                     <p>
-                        Θα καταχωρηθούν συνολικά <strong><?= htmlspecialchars((string)$totalWeight) ?> ψήφοι</strong>:
-                        <?= htmlspecialchars((string)$ownWeight) ?> (δική σας)
-                        + <?= htmlspecialchars((string)$proxyWeight) ?> (εξουσιοδότηση από: <strong><?= htmlspecialchars(implode(', ', array_column($incomingProxies, 'grantor_org_name'))) ?></strong>).
+                        <?= t('Θα καταχωρηθούν συνολικά', 'A total of') ?> <strong><?= htmlspecialchars((string)$totalWeight) ?> <?= t('ψήφοι', 'votes') ?></strong>:
+                        <?= htmlspecialchars((string)$ownWeight) ?> (<?= t('δική σας', 'own') ?>)
+                        + <?= htmlspecialchars((string)$proxyWeight) ?> (<?= t('εξουσιοδότηση από:', 'proxy from:') ?> <strong><?= htmlspecialchars(implode(', ', array_column($incomingProxies, 'grantor_org_name'))) ?></strong>).
                     </p>
-                    <p style="font-size: 0.88rem;">Μετά την υποβολή, όλα τα ενεργά μέλη των φορέων που σάς εξουσιοδότησαν θα λάβουν αυτόματα email επιβεβαίωσης συμμετοχής (<strong>χωρίς</strong> να αποστέλλεται η επιλογή ψήφου).</p>
+                    <p style="font-size: 0.88rem;"><?= t('Μετά την υποβολή, όλα τα ενεργά μέλη των φορέων που σάς εξουσιοδότησαν θα λάβουν αυτόματα email επιβεβαίωσης συμμετοχής (<strong>χωρίς</strong> να αποστέλλεται η επιλογή ψήφου).', 'After submission, all active members of the authorizing organizations will receive a participation-only confirmation email (<strong>never</strong> your vote choice).') ?></p>
                 </div>
             <?php elseif (!empty($isExternalProxy)): ?>
                 <div class="help-box">
-                    <strong>Ψηφίζετε με εξουσιοδότηση</strong>
-                    <p>Μετά την υποβολή, όλα τα ενεργά μέλη του εξουσιοδοτούντος φορέα «<?= htmlspecialchars($org['name']) ?>» θα λάβουν email επιβεβαίωσης συμμετοχής (<strong>χωρίς</strong> να αποστέλλεται η επιλογή ψήφου).</p>
+                    <strong><?= t('Ψηφίζετε με εξουσιοδότηση', 'Voting via proxy authorization') ?></strong>
+                    <p><?= t('Μετά την υποβολή, όλα τα ενεργά μέλη του εξουσιοδοτούντος φορέα «' . htmlspecialchars($org['name']) . '» θα λάβουν email επιβεβαίωσης συμμετοχής (<strong>χωρίς</strong> να αποστέλλεται η επιλογή ψήφου).', 'After submission, all active members of "' . htmlspecialchars($org['name']) . '" will receive a participation-only confirmation email (<strong>never</strong> your vote choice).') ?></p>
                 </div>
             <?php endif; ?>
         </div>
@@ -63,14 +63,14 @@ $incomingProxies = !empty($effectiveWeight['incoming_proxies']) ? $effectiveWeig
             <div class="card-body" style="text-align: center; padding: var(--s8) var(--s5); align-items: center;">
                 <span style="font-size: 2.75rem;" aria-hidden="true">✅</span>
                 <h2 style="font-size: 1.35rem; font-weight: 700; color: var(--success);">
-                    Ο φορέας έχει ήδη ψηφίσει σε αυτό το θέμα
+                    <?= t('Ο φορέας έχει ήδη ψηφίσει σε αυτό το θέμα', 'Your organization has already voted on this proposal') ?>
                 </h2>
                 <p>
-                    Η ψήφος καταχωρήθηκε από: <strong><?= htmlspecialchars($participation['voter_name_snapshot'] ?? $userName) ?></strong>
+                    <?= t('Η ψήφος καταχωρήθηκε από:', 'Vote cast by:') ?> <strong><?= htmlspecialchars($participation['voter_name_snapshot'] ?? $userName) ?></strong>
                 </p>
-                <p class="form-text">Ημερομηνία: <?= htmlspecialchars($participation['voted_at'] ?? '') ?> UTC</p>
+                <p class="form-text"><?= t('Ημερομηνία:', 'Timestamp:') ?> <?= htmlspecialchars($participation['voted_at'] ?? '') ?> UTC</p>
                 <div class="btn-row" style="margin-top: var(--s3);">
-                    <a href="<?= url('/dashboard') ?>" class="btn btn-primary">Επιστροφή στην Αρχική</a>
+                    <a href="<?= url('/dashboard') ?>" class="btn btn-primary"><?= t('Επιστροφή στην Αρχική', 'Back to Dashboard') ?></a>
                 </div>
             </div>
         </div>
@@ -79,15 +79,14 @@ $incomingProxies = !empty($effectiveWeight['incoming_proxies']) ? $effectiveWeig
             <div class="card-body" style="text-align: center; padding: var(--s6) var(--s5); align-items: center;">
                 <span style="font-size: 2.5rem;" aria-hidden="true">🤝</span>
                 <h2 style="font-size: 1.25rem; font-weight: 700; color: #78350f;">
-                    Έχετε δώσει ενεργή εξουσιοδότηση
+                    <?= t('Έχετε δώσει ενεργή εξουσιοδότηση', 'You have an active outgoing proxy') ?>
                 </h2>
                 <p>
-                    Έχετε εξουσιοδοτήσει τον/την <strong><?= htmlspecialchars($outgoingProxy['proxy_name'] ?: $outgoingProxy['proxy_email']) ?></strong> να ψηφίσει εκ μέρους σας.
-                    Αν θέλετε να ψηφίσετε αυτοπροσώπως, αποσύρετε πρώτα την εξουσιοδότηση.
+                    <?= t('Έχετε εξουσιοδοτήσει τον/την', 'You authorized') ?> <strong><?= htmlspecialchars($outgoingProxy['proxy_name'] ?: $outgoingProxy['proxy_email']) ?></strong> <?= t('να ψηφίσει εκ μέρους σας. Αν θέλετε να ψηφίσετε αυτοπροσώπως, αποσύρετε πρώτα την εξουσιοδότηση.', 'to vote on your behalf. To vote directly, revoke the proxy first.') ?>
                 </p>
                 <div class="btn-row" style="margin-top: var(--s3);">
-                    <a href="<?= url('/proxies') ?>" class="btn btn-primary">Διαχείριση Εξουσιοδοτήσεων</a>
-                    <a href="<?= url('/dashboard') ?>" class="btn btn-secondary">Επιστροφή</a>
+                    <a href="<?= url('/proxies') ?>" class="btn btn-primary"><?= t('Διαχείριση Εξουσιοδοτήσεων', 'Manage Proxies') ?></a>
+                    <a href="<?= url('/dashboard') ?>" class="btn btn-secondary"><?= t('Επιστροφή', 'Back') ?></a>
                 </div>
             </div>
         </div>
@@ -99,15 +98,15 @@ $incomingProxies = !empty($effectiveWeight['incoming_proxies']) ? $effectiveWeig
 
             <div class="card">
                 <div class="card-header">
-                    <h2>Επιλέξτε την ψήφο σας</h2>
+                    <h2><?= t('Επιλέξτε την ψήφο σας', 'Choose your ballot option') ?></h2>
                 </div>
                 <div class="card-body">
                     <p class="form-text">
-                        Πατήστε μία από τις παρακάτω επιλογές και στη συνέχεια «Υποβολή Ψήφου».
+                        <?= t('Πατήστε μία από τις παρακάτω επιλογές και στη συνέχεια «Υποβολή Ψήφου».', 'Select one option below and click "Cast Vote".') ?>
                         <?php if ($proposal['is_secret']): ?>
-                            Η ψηφοφορία είναι <strong>μυστική</strong> — η επιλογή σας δεν συνδέεται με το όνομά σας στον πίνακα ψήφων<?php if (!empty($incomingProxies) || !empty($isExternalProxy)): ?> και δεν αποστέλλεται σε κανένα email (στέλνεται μόνο επιβεβαίωση συμμετοχής)<?php endif; ?>.
+                            <?= t('Η ψηφοφορία είναι <strong>μυστική</strong> — η επιλογή σας δεν συνδέεται με το όνομά σας στον πίνακα ψήφων', 'This ballot is <strong>secret</strong> — your choice is never linked to your identity in the ballot table') ?><?php if (!empty($incomingProxies) || !empty($isExternalProxy)): ?> <?= t('και δεν αποστέλλεται σε κανένα email (στέλνεται μόνο επιβεβαίωση συμμετοχής)', 'and is never included in any email (participation-only confirmation is sent)') ?><?php endif; ?>.
                         <?php else: ?>
-                            Η ψηφοφορία είναι <strong>ονομαστική</strong> — η επιλογή σας φαίνεται στα πρακτικά μετά τη λήξη.
+                            <?= t('Η ψηφοφορία είναι <strong>ονομαστική</strong> — η επιλογή σας φαίνεται στα πρακτικά μετά τη λήξη.', 'This ballot is <strong>open (roll-call)</strong> — your choice appears in the minutes after voting closes.') ?>
                         <?php endif; ?>
                     </p>
 
@@ -123,9 +122,9 @@ $incomingProxies = !empty($effectiveWeight['incoming_proxies']) ? $effectiveWeig
             </div>
 
             <div class="form-actions" style="justify-content: space-between;">
-                <a href="<?= url('/dashboard') ?>" class="btn btn-secondary">Ακύρωση</a>
-                <button type="submit" class="btn btn-success btn-lg" data-busy-text="Καταχώρηση ψήφου…" onclick="return confirm('Επιβεβαίωση υποβολής ψήφου (βαρύτητα: <?= htmlspecialchars((string)$totalWeight) ?>);');">
-                    Υποβολή Ψήφου
+                <a href="<?= url('/dashboard') ?>" class="btn btn-secondary"><?= t('Ακύρωση', 'Cancel') ?></a>
+                <button type="submit" class="btn btn-success btn-lg" data-busy-text="<?= t('Καταχώρηση ψήφου…', 'Recording vote…') ?>" onclick="return confirm('<?= t('Επιβεβαίωση υποβολής ψήφου (βαρύτητα: ' . htmlspecialchars((string)$totalWeight) . ');', 'Confirm submitting vote (weight: ' . htmlspecialchars((string)$totalWeight) . ')?') ?>');">
+                    <?= t('Υποβολή Ψήφου', 'Cast Vote') ?>
                 </button>
             </div>
         </form>

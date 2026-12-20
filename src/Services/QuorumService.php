@@ -104,14 +104,26 @@ class QuorumService
 
         $isQuorumReached = !$requireQuorum || ($attendancePercentage >= $threshold);
 
-        $proxySuffix = $proxyRepresentedCount > 0 ? " (εκ των οποίων {$proxyRepresentedCount} με εξουσιοδότηση)" : '';
-        $statusMessage = sprintf(
-            "Συμμετέχουν %d από %d φορείς με δικαίωμα ψήφου (%.1f%% απαρτία)%s",
-            $presentVotingOrgs,
-            $totalVotingOrgs,
-            $attendancePercentage,
-            $proxySuffix
-        );
+        $isEn = function_exists('current_lang') && current_lang() === 'en';
+        if ($isEn) {
+            $proxySuffix = $proxyRepresentedCount > 0 ? " (including {$proxyRepresentedCount} via proxy)" : '';
+            $statusMessage = sprintf(
+                "%d of %d voting organizations participating (%.1f%% quorum)%s",
+                $presentVotingOrgs,
+                $totalVotingOrgs,
+                $attendancePercentage,
+                $proxySuffix
+            );
+        } else {
+            $proxySuffix = $proxyRepresentedCount > 0 ? " (εκ των οποίων {$proxyRepresentedCount} με εξουσιοδότηση)" : '';
+            $statusMessage = sprintf(
+                "Συμμετέχουν %d από %d φορείς με δικαίωμα ψήφου (%.1f%% απαρτία)%s",
+                $presentVotingOrgs,
+                $totalVotingOrgs,
+                $attendancePercentage,
+                $proxySuffix
+            );
+        }
 
         return [
             'meeting_id' => $meetingId,

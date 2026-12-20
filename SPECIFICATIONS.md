@@ -2,7 +2,7 @@
 ## Detailed Technical & Functional Specifications
 
 **Project Name:** Convota (*"Voting Together"*, from Latin *con* + *vota*)  
-**Repository Path:** `/projects/convota`  
+**Repository Path:** `<convota-root>` (outside web root)  
 **Target Platform:** PHP 8.4+, SQLite 3 (WAL mode, Foreign Keys ON)  
 **Frontend Stack:** Modern Semantic HTML5, CSS3 (Mobile-first & Hall Projector views), jQuery / Fetch API  
 **Security Standard:** Strict OWASP Top 10 compliance, decoupled anonymous ballots, Argon2id auth, CSRF tokens, tamper-evident audit logs  
@@ -430,7 +430,7 @@ CREATE TABLE audit_logs (
 ## 8. Directory Layout
 
 ```
-/projects/convota/
+convota/
 ├── .gitignore
 ├── README.md
 ├── SPECIFICATIONS.md
