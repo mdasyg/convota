@@ -62,3 +62,9 @@ Structured history of sessions, decisions, fixes, and verification results for `
 
 ## 2026-12-20 16:54 — convota: Security Audit Addendum (A02.2 VERIFIED FIXED) — Antigravity (Gemini Helium)
 - Updated `auditing/Security_Audit_Convota.md` §7–§8 (baseline preserved): marked A02.2 `VERIFIED FIXED` (all 7 headers emitted once), noted single `config/convota.conf` source, confirmed new static SVG/PNG/PDF assets introduce no new attack surface. Commit: `31529a9`.
+
+## 2026-12-20 17:10 — convota: Codex Recheck Fixes (A06.1 wording, A10.1 tests & PHP-FPM, AGENTS.md) — Antigravity (Gemini Helium)
+- Addressed actionable items from independent recheck `e2571ae` (commit `476b346`).
+- **A06.1:** Harmonized proxy notification wording to "όλα τα ενεργά μέλη του εξουσιοδοτούντος φορέα" in `src/Views/proxies/index.php`, `src/Views/proposals/ballot.php`, `documentation/ODIGOS_MELON_EL.md` & rebuilt `ODIGOS_MELON_EL.pdf` (6 imgs, 8 pages). Formal policy sign-off on §5 cases 5–6 remains an owner decision.
+- **A10.1:** Verified active PHP-FPM 8.4 (`display_errors=Off`, `display_startup_errors=Off`, `log_errors=On`, `expose_php=Off`, `config.local.php` unset); integrated mid-tx SQLite rollback trigger, post-commit mail-fail + idempotency replay, and A06.1 wording assertions into `tests/test_phase10_audit_remediation.php` (**32/32 PASS**, suite **249/249**, `ZERO_POLLUTION_OK`).
+- **AGENTS.md & Audit:** Cleaned stale HSTS/count lines and appended remediation response to `auditing/Security_Audit_Convota.md`.
