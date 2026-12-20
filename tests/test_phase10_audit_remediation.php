@@ -693,16 +693,17 @@ try {
         && $cliAbAfter2 === $cliAbBefore2
     );
 
-    // [A09.1] Watchdog handles smaller, same-size, truncate+grow, notifier failure/recovery, and zero duplicates
+    // [A09.1] Watchdog handles shrink, same-size, truncate+grow, notifier failure/recovery, AND pending alerts across rotation
     $wdScript = realpath(__DIR__ . '/../scripts/mail_watchdog.sh');
     $wdDir = $tmpDir . '/wd_test';
     @mkdir($wdDir, 0700, true);
     $wdLog = $wdDir . '/mail.log';
+    $wdRotated = $wdDir . '/mail.log.1';
     $wdState = $wdDir . '/watchdog.state';
     $wdCalls = $wdDir . '/notify.calls';
     $wdFailFlag = $wdDir . '/notify.fail';
     $wdNotifier = $wdDir . '/notifier.sh';
-    file_put_contents($wdNotifier, "#!/usr/bin/env bash\nif [[ -f " . escapeshellarg($wdFailFlag) . " ]]; then exit 9; fi\necho \"CALL\" >> " . escapeshellarg($wdCalls) . "\nexit 0\n");
+    file_put_contents($wdNotifier, "#!/usr/bin/env bash\nif [[ -f " . escapeshellarg($wdFailFlag) . " ]]; then exit 9; fi\nprintf '%s\\n' \"\$2\" >> " . escapeshellarg($wdCalls) . "\nexit 0\n");
     chmod($wdNotifier, 0700);
     $runWd = static function (string $notifierPath) use ($wdScript, $wdLog, $wdState): array {
         $out = [];
@@ -710,7 +711,8 @@ try {
         exec('bash ' . escapeshellarg((string)$wdScript) . ' --log=' . escapeshellarg($wdLog) . ' --state=' . escapeshellarg($wdState) . ' --notifier=' . escapeshellarg($notifierPath) . ' 2>&1', $out, $rc);
         return [$rc, implode("\n", $out)];
     };
-    $countCalls = static fn(): int => is_file($wdCalls) ? count(file($wdCalls, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: []) : 0;
+    $getCalls = static fn(): array => is_file($wdCalls) ? (file($wdCalls, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: []) : [];
+    $countCalls = static fn(): int => count($getCalls());
 
     // 1. Initial failure -> exit 1, 1 call; re-run -> exit 0, still 1 call
     $lineOk1 = json_encode(['status' => 'SENT', 'correlation_id' => 'ok1', 'event_type' => 't']) . "\n";
@@ -720,6 +722,7 @@ try {
     $c1 = $countCalls();
     [$rc1b] = $runWd($wdNotifier);
     $c1b = $countCalls();
+    $stateMode = is_file($wdState) ? (fileperms($wdState) & 0777) : -1;
 
     // 2. Smaller replacement file with failure at start
     $lineFail2 = json_encode(['status' => 'FAILED', 'correlation_id' => 'f2', 'event_type' => 't']) . "\n";
@@ -741,7 +744,7 @@ try {
     [$rc4] = $runWd($wdNotifier);
     $c4 = $countCalls();
 
-    // 5. Notifier failure -> exit 3, offset NOT advanced -> recovery -> exit 1 (+1 call) -> re-run exit 0 (no duplicate)
+    // 5. Notifier failure -> exit 3, queued in pending_alerts -> recovery -> exit 1 (+1 call) -> re-run exit 0 (no duplicate)
     file_put_contents($wdFailFlag, '1');
     file_put_contents($wdLog, json_encode(['status' => 'FAILED', 'correlation_id' => 'f5', 'event_type' => 't']) . "\n", FILE_APPEND);
     [$rc5Fail, $out5Fail] = $runWd($wdNotifier);
@@ -752,25 +755,66 @@ try {
     [$rc5Again] = $runWd($wdNotifier);
     $c5Again = $countCalls();
 
-    // 6. Missing notifier -> exit 3, offset NOT advanced
+    // 6. Missing notifier -> exit 3, queued -> recovery delivers once
     file_put_contents($wdLog, json_encode(['status' => 'FAILED', 'correlation_id' => 'f6', 'event_type' => 't']) . "\n", FILE_APPEND);
     [$rc6Miss] = $runWd($wdDir . '/does_not_exist.sh');
     $c6Miss = $countCalls();
     [$rc6Fix] = $runWd($wdNotifier);
     $c6Fix = $countCalls();
 
+    // 7. Pending alert + RENAME rotation to new file containing only SENT -> old alert f7_old still delivered ONCE
+    file_put_contents($wdFailFlag, '1');
+    file_put_contents($wdLog, json_encode(['status' => 'FAILED', 'correlation_id' => 'f7_old', 'event_type' => 'proxy_vote_alert']) . "\n", FILE_APPEND);
+    [$rc7Fail] = $runWd($wdNotifier);
+    $c7Fail = $countCalls();
+    @rename($wdLog, $wdRotated);
+    file_put_contents($wdLog, $lineOk1); // brand-new inode with SENT only
+    @unlink($wdFailFlag);
+    [$rc7Recover] = $runWd($wdNotifier);
+    $calls7 = $getCalls();
+    $c7Recover = count($calls7);
+    $msg7 = $calls7[$c7Recover - 1] ?? '';
+    [$rc7Again] = $runWd($wdNotifier);
+    $c7Again = $countCalls();
+
+    // 8. Pending alert + copytruncate + new failure f8_new -> BOTH f8_old AND f8_new delivered ONCE
+    file_put_contents($wdFailFlag, '1');
+    file_put_contents($wdLog, json_encode(['status' => 'FAILED', 'correlation_id' => 'f8_old', 'event_type' => 'proxy_vote_alert']) . "\n", FILE_APPEND);
+    [$rc8Fail] = $runWd($wdNotifier);
+    $c8Fail = $countCalls();
+    // Simulate copytruncate on same inode + new distinct failure
+    file_put_contents($wdLog, json_encode(['status' => 'FAILED', 'correlation_id' => 'f8_new', 'event_type' => 'reset_pw']) . "\n");
+    @unlink($wdFailFlag);
+    [$rc8Recover] = $runWd($wdNotifier);
+    $calls8 = $getCalls();
+    $c8Recover = count($calls8);
+    $msg8 = $calls8[$c8Recover - 1] ?? '';
+    [$rc8Again] = $runWd($wdNotifier);
+    $c8Again = $countCalls();
+
+    $stateFinal = json_decode((string)file_get_contents($wdState), true);
+    $pendingEmpty = is_array($stateFinal) && ($stateFinal['pending_alerts'] ?? null) === [];
+
     foreach (glob($wdDir . '/*') ?: [] as $f) { @unlink($f); }
     @rmdir($wdDir);
 
     assertP10(
-        "[A09.1] Watchdog detects shrink, same-size replacement, truncate+grow & retries failed/missing notifier without duplicates",
-        $rc1 === 1 && $c1 === 1 && $rc1b === 0 && $c1b === 1
+        "[A09.1] Watchdog v3 handles shrink/same-size/truncate+grow, notifier outage, 0600 state & pending_alerts across rename+copytruncate",
+        $stateMode === 0600
+        && $rc1 === 1 && $c1 === 1 && $rc1b === 0 && $c1b === 1
         && $rc2 === 1 && $c2 === 2
         && $rc3 === 1 && $c3 === 3
         && $rc4 === 1 && $c4 === 4
         && $rc5Fail === 3 && str_contains($out5Fail, 'ALERT_DELIVERY_FAILED') && $c5Fail === 4
         && $rc5Recover === 1 && $c5Recover === 5 && $rc5Again === 0 && $c5Again === 5
         && $rc6Miss === 3 && $c6Miss === 5 && $rc6Fix === 1 && $c6Fix === 6
+        && $rc7Fail === 3 && $c7Fail === 6 && $rc7Recover === 1 && $c7Recover === 7
+        && str_contains($msg7, 'f7_old') && !str_contains($msg7, 'f6')
+        && $rc7Again === 0 && $c7Again === 7
+        && $rc8Fail === 3 && $c8Fail === 7 && $rc8Recover === 1 && $c8Recover === 8
+        && str_contains($msg8, 'f8_old') && str_contains($msg8, 'f8_new')
+        && $rc8Again === 0 && $c8Again === 8
+        && $pendingEmpty
     );
 
     // [A07.1] Authenticated changePassword: wrong/short/same/4-Greek-char rejected, 8-Greek-char & valid revoke tokens
