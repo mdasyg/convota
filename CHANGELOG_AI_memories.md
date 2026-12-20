@@ -34,3 +34,9 @@ Structured history of sessions, decisions, fixes, and verification results for `
   - `tools/ui_check.py --ux`: 24/24 PASS (`fail=0`) across desktop 1920, laptop 1024, Pixel 5, 320px, landscape, tablet for `/login`, `/dashboard`, `/proxies`, `/meetings/presence?id=1`; screenshots visually inspected. Zero test pollution left.
   - `handoff_check.sh /projects/convota` run after AGENTS.md rebuild.
 - **Not done / pending user decisions:** Remaining secondary admin views (`organizations/index.php`, `organizations/create.php`, `organizations/edit.php`, `proposals/create.php`, `proposals/monitor.php`, `csv/import.php`, `audit/index.php`) still use English copy and can be converted to the same friendly Greek style in a follow-up if desired. Notice duplicate security headers (`X-Frame-Options: DENY` + `SAMEORIGIN`) emitted by upstream proxy vs PHP.
+
+## 2026-12-20 15:20 — convota v1.8.1: OWASP 2025 Security Audit Remediation — Antigravity (Gemini Helium)
+- **Commit:** `918bd0c` (`main`, pushed to `origin`)
+- **Summary:** Addressed findings in `auditing/Security_Audit_Convota.md` (baseline `48d2bea` preserved intact, full Remediation Response & Verification Log appended for re-audit).
+- **Key Changes:** A02.1 least-privilege `data/` permissions (`2770`/`0660`/`0600`, `config.local.php` `0640`); A09.1 minimized JSONL `mail.log` & `audit_logs` + `enableCapture()`/`redactSecrets()`; A03.1 `VERSION` (`1.8.1`) read by `config/config.php`; A07.1 password-reset revocation of `remember_tokens` & `api_tokens`; A06.1 Greek proxy secrecy notices in `ballot.php` & `proxies/index.php`; Phase 10 isolated controller/edge-case test suite (28/28 PASS).
+- **Verification:** 10/10 suites, 245/245 PASS, 0 FAIL; live HTTP 200 & `ui_check.py --ux` 6/6 PASS (`fail=0`, `warn=0`).
