@@ -14,6 +14,7 @@ class AuthService
     private Database $db;
     private ?AuditService $audit;
     private array $securityConfig;
+    private bool $isLoggingOut = false;
 
     public function __construct(Database $db, ?AuditService $audit = null)
     {
@@ -61,6 +62,9 @@ class AuthService
 
     private function checkIdleTimeout(): void
     {
+        if ($this->isLoggingOut) {
+            return;
+        }
         $timeout = $this->securityConfig['session_idle_timeout'] ?? 1800;
         $now = time();
 
@@ -410,24 +414,41 @@ class AuthService
      */
     public function logout(): void
     {
-        $this->startSession();
-        $user = $_SESSION['convota_user'] ?? null;
-        if ($user && $this->audit) {
-            $this->audit->log('user_logout', $user['id'] ?? null, $user['organization_id'] ?? null);
+        if ($this->isLoggingOut) {
+            return;
         }
+        $this->isLoggingOut = true;
 
-        // Always delete Remember Me DB token and expire cookie on logout
-        $this->clearRememberCookie();
+        try {
+            if (session_status() !== PHP_SESSION_ACTIVE) {
+                if (!headers_sent()) {
+                    @session_name($this->securityConfig['session_name'] ?? 'CONVOTA_SESSID');
+                }
+                @session_start();
+            }
 
-        $_SESSION = [];
-        if (ini_get("session.use_cookies") && !headers_sent()) {
-            $params = session_get_cookie_params();
-            setcookie(session_name(), '', time() - 42000,
-                $params["path"], $params["domain"],
-                $params["secure"], $params["httponly"]
-            );
+            $user = $_SESSION['convota_user'] ?? null;
+            if ($user && $this->audit) {
+                $this->audit->log('user_logout', $user['id'] ?? null, $user['organization_id'] ?? null);
+            }
+
+            // Always delete Remember Me DB token and expire cookie on logout
+            $this->clearRememberCookie();
+
+            $_SESSION = [];
+            if (ini_get("session.use_cookies") && !headers_sent()) {
+                $params = session_get_cookie_params();
+                setcookie(session_name(), '', time() - 42000,
+                    $params["path"], $params["domain"],
+                    $params["secure"], $params["httponly"]
+                );
+            }
+            if (session_status() === PHP_SESSION_ACTIVE) {
+                @session_destroy();
+            }
+        } finally {
+            $this->isLoggingOut = false;
         }
-        @session_destroy();
     }
 
     /**

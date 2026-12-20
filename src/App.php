@@ -307,6 +307,20 @@ class App
         }
         SecurityHeaders::apply($forceHttps);
 
+        // 1b. Parse URI early so public /docs/* files are served statelessly without starting PHP sessions
+        $earlyUri = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
+        $earlyBase = self::detectBasePath();
+        $earlyPath = '/' . trim($earlyUri ?? '/', '/');
+        if ($earlyPath === '//') $earlyPath = '/';
+        if ($earlyBase !== '' && (str_starts_with($earlyPath, $earlyBase . '/') || $earlyPath === $earlyBase)) {
+            $earlyPath = '/' . trim(substr($earlyPath, strlen($earlyBase)), '/');
+            if ($earlyPath === '//') $earlyPath = '/';
+        }
+        if (str_starts_with($earlyPath, '/docs/')) {
+            $this->servePublicDoc(ltrim(substr($earlyPath, 6), '/'));
+            return;
+        }
+
         // 2. Start Secure Session
         $this->auth->startSession();
 

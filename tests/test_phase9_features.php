@@ -84,6 +84,15 @@ try {
     assertP9("Tampered Remember Me validator rejected", $auth->restoreFromRememberCookie() === false);
     assertP9("Tampered selector immediately revoked from DB", (int)$db->fetchColumn("SELECT COUNT(*) FROM remember_tokens WHERE selector = ?", [str_repeat('a', 24)]) === 0);
 
+    // 4b. Regression test: expired idle session timeout MUST NOT cause infinite recursion in logout()
+    if (session_status() !== PHP_SESSION_ACTIVE) {
+        @session_start();
+    }
+    $_SESSION['convota_user'] = ['id' => 1, 'organization_id' => null];
+    $_SESSION['convota_last_activity'] = time() - 7200; // 2 hours idle (> 30m limit)
+    $auth->startSession();
+    assertP9("Expired idle session logs out cleanly without recursion", empty($_SESSION['convota_user']));
+
     // 5. M2M Bearer API token lifecycle
     $apiToken = $auth->createApiToken(1, 'test-mobile');
     assertP9("Bearer API token issued with cvt_ prefix", str_starts_with($apiToken, 'cvt_'));
