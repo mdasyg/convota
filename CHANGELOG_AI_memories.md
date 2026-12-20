@@ -112,3 +112,8 @@ Structured history of sessions, decisions, fixes, and verification results for `
 - Upgraded `App::detectBasePath()` to auto-detect any subpath from `SCRIPT_NAME` (stripping `/public/index.php` or `/index.php`).
 - Verified 6/6 cases (root, `/public/index.php`, `/mywebsites/theconvotasite/public/index.php`, `/mywebsites/theconvotasite/index.php`, `X-Forwarded-Prefix`, legacy `/convota`) + `test_nginx_routing.php` **16/16 PASS** + live `200 OK`.
 - Documented relocation steps (`APP_BASE_URL`, `config/config.local.php`, `config/convota.conf`, perms, `MAIL_FROM_ADDRESS`) in `README.md`, `README-GR.md`, and `documentation/ADMINISTRATOR_GUIDE.md`.
+
+## 2026-12-20 19:11 — convota: Security Audit Scope Addendum (post-6ef9bcf) — Antigravity (Gemini)
+- **Commit:** `57903a0` (`main`, pushed to `origin`).
+- Appended scope addendum to `auditing/Security_Audit_Convota.md` covering `c5a9d60` (`/auth/change-password`), `2a2c01b` (`/lang?set=el|en` + path scrubbing), and `cd589eb` (`App::detectBasePath()` + `X-Forwarded-Prefix`/`SecurityHeaders.php` CORS trust boundaries) marked `PENDING INDEPENDENT REVIEW`.
+- Scrubbed `/projects/convota/` from our own authored lines (5, 293, 327–331, 382, 575); preserved verbatim Codex auditor lines 406 & 463.
