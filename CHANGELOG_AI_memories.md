@@ -59,3 +59,6 @@ Structured history of sessions, decisions, fixes, and verification results for `
 - **Guides:** Added side-by-side HTML header table (logo left, title/version `1.8.1`/author/ROBIS/license right, selectable Greek text) to all 5 guides in `documentation/` and rebuilt `ODIGOS_MELON_EL.pdf` (1.18 MB, 8 pages, 6 images) and `ODIGOS_DIACHEIRISTON_EL.pdf` (1.00 MB, 8 pages, 7 images) via `md2pdf` v2.1.0; page 1 & page 2 visually inspected.
 - **Toolkit:** Added mandatory final completion timestamp line rule (`Ημερομηνία & Ώρα Ολοκλήρωσης Ενεργειών: YYYY-MM-DD HH:mm:ss`) to `/projects/LLM.Minas.ToolsMethods/Bootstrap.md` (§2 & §3).
 - **Verification:** `php -l` OK; `run_all_tests.php` 10/10 PASS (`ZERO_POLLUTION_OK`); `ui_check.py --ux` 6/6 PASS on `/login`; authenticated Playwright check confirmed Dashboard/About modal logos (zero overflow/JS/network errors); temp PHP sessions deleted; `/tmp/convota_test.txt` written with mode `600`.
+
+## 2026-12-20 16:54 — convota: Security Audit Addendum (A02.2 VERIFIED FIXED) — Antigravity (Gemini Helium)
+- Updated `auditing/Security_Audit_Convota.md` §7–§8 (baseline preserved): marked A02.2 `VERIFIED FIXED` (all 7 headers emitted once), noted single `config/convota.conf` source, confirmed new static SVG/PNG/PDF assets introduce no new attack surface. Commit: `31529a9`.
