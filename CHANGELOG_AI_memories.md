@@ -131,3 +131,8 @@ Structured history of sessions, decisions, fixes, and verification results for `
 - Upgraded `scripts/mail_watchdog.sh` to state v3 (atomic `mkstemp` + `fchmod 0600` + `fsync` + `os.replace`, `umask 077`, dir `0700`) storing minimal `pending_alerts` (`key`, `event_type`, `correlation_id`) independent of active `mail.log`; clears queue only after notifier exits `0`.
 - Added both Codex 4th-recheck sequences to Phase 10: (7) notifier fail on `f7_old` → rename + SENT-only new inode → delivers `f7_old` once, 0 dupes; (8) notifier fail on `f8_old` → `copytruncate` + `f8_new` → delivers both `f8_old` and `f8_new` once, 0 dupes; verified mode `0600`.
 - **Verification:** `run_all_tests.php` **10/10 suites, 258/258 PASS, 0 FAIL** (Phase 10: **41/41**). Updated `auditing/Security_Audit_Convota.md` (`PENDING INDEPENDENT RECHECK`).
+
+## 2026-12-20 19:48 — convota: Nginx Error Log Check & Community-Release Handoff — Antigravity (Gemini)
+- **Commit:** `cb96b63` (`main`, pushed to `origin`).
+- Checked `/var/log/nginx/error.log` (clean since `11:25:57`; two earlier `AuthService.php:413` memory-exhaustion fatals predated recursive `logout()` fix; five benign FastCGI temp-buffer `[warn]` lines when streaming 1.2 MB `ODIGOS_MELON_EL.pdf`), `error.log.1` (0 convota matches), and `/var/log/php8.4-fpm.log` (clean).
+- Updated `AGENTS.md` (13,291 B, zero local paths, reflects 5th Codex recheck `a4426c3` with **0 OPEN** code findings, 258/258 PASS, Watchdog v3, wide login, single-source `about_modal.php`, EL/EN i18n, AGPL-3.0-or-later, arbitrary subpath portability).
