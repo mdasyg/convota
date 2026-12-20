@@ -125,3 +125,9 @@ Structured history of sessions, decisions, fixes, and verification results for `
 - **A07.1 / A01 / A02:** Switched password length checks to `mb_strlen(..., 'UTF-8')`; added `SecurityHeaders::isSameOrigin()` (scheme+host+effective port) used by CORS, `sanitizeRedirectUrl()`, and `/lang`.
 - **UI / DRY:** Wide 2-column `auth-card` (`880px` desktop, compact mobile, zero scroll across desktop/laptop/Pixel 5); extracted single-source `src/Views/partials/about_modal.php` with «Ιδέα, Αρχιτεκτονική και Υλοποίηση» (included by `layout.php` & `auth_layout.php`, updated `README.md`); fixed `.lang-btn` nowrap & `.lang-switcher--auth` margin.
 - **Verification:** `run_all_tests.php` **10/10 suites, 258/258 PASS** (Phase 10: **41/41**); `tools/ui_check.py --ux` **PASS** (6/6 profiles × 3 pages, 0 JS/overflow errors); screenshots + About modal visually verified.
+
+## 2026-12-20 19:37 — convota: Watchdog v3 Persistent pending_alerts Queue (A09.1) — Antigravity (Gemini)
+- **Commit:** `9096977` (`main`, pushed to `origin`).
+- Upgraded `scripts/mail_watchdog.sh` to state v3 (atomic `mkstemp` + `fchmod 0600` + `fsync` + `os.replace`, `umask 077`, dir `0700`) storing minimal `pending_alerts` (`key`, `event_type`, `correlation_id`) independent of active `mail.log`; clears queue only after notifier exits `0`.
+- Added both Codex 4th-recheck sequences to Phase 10: (7) notifier fail on `f7_old` → rename + SENT-only new inode → delivers `f7_old` once, 0 dupes; (8) notifier fail on `f8_old` → `copytruncate` + `f8_new` → delivers both `f8_old` and `f8_new` once, 0 dupes; verified mode `0600`.
+- **Verification:** `run_all_tests.php` **10/10 suites, 258/258 PASS, 0 FAIL** (Phase 10: **41/41**). Updated `auditing/Security_Audit_Convota.md` (`PENDING INDEPENDENT RECHECK`).
