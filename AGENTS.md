@@ -114,7 +114,8 @@ N/A — Tier 2 (single unified PHP web application).
   - `tools/ui_check.py --ux` on `https://arch.ece.uowm.gr/convota/login`: **6/6 PASS** (`fail=0`, `warn=0`, zero overflow/JS errors). Contact sheet visually inspected.
   - Live `/projects/convota/data/` verified `2770`/`0660`/`0600` (`www-data:www-data`).
 - **Git & uncommitted changes:** Branch `main`, clean working tree.
-- **Pending user decisions:** (1) Confirm HIGH-2/HIGH-4 rotation evidence & `data/mail.log` retention/logrotate policy. (2) Confirm whether PolyForm NC 1.0.0 + Attribution + CC BY-NC-SA 4.0 docs suffices for ΕΛΛΑΚ or if dual-licensing is desired.
+- **License:** `AGPL-3.0-or-later` (`LICENSE`, `NOTICE`).
+- **Pending user decisions:** Confirm `HIGH-2`/`HIGH-4` rotation evidence & `data/mail.log` retention/logrotate policy.
 - **Exact resumption point:** `/projects/convota/documentation/ODIGOS_MELON_EL.md` & `/projects/convota/src/Controllers/ApiController.php`.
 - **Immediate next steps:**
   1. Test a live end-to-end proxy flow manually in the browser with `convota@email.vlsi.gr` if desired.

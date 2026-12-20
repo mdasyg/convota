@@ -124,7 +124,7 @@ MAIL_DRIVER=log php tests/run_all_tests.php
 Εργαστήριο Ρομποτικής, Ενσωματωμένων και Ολοκληρωμένων Συστημάτων  
 <http://arch.ece.uowm.gr>
 
-**Άδεια:** **PolyForm Noncommercial License 1.0.0** με υποχρεωτική αναφορά δημιουργού — ρητά ελεύθερο για μη εμπορική χρήση από **ΕΛΛΑΚ (GFOSS)**, ΑΕΙ, ερευνητικούς φορείς, συλλόγους, συνεταιρισμούς & ΜΚΟ (οι οδηγοί και οι εικόνες διατίθενται επιπλέον υπό **CC BY-NC-SA 4.0**). Δείτε [`LICENSE`](LICENSE).
+**Άδεια:** **GNU Affero General Public License v3.0 (`AGPL-3.0-or-later`)** — ελεύθερο λογισμικό με ισχυρό copyleft για υπηρεσίες δικτύου. Δείτε [`LICENSE`](LICENSE) και [`NOTICE`](NOTICE).
 
 ---
 
@@ -185,4 +185,4 @@ Convota works seamlessly under either a subpath (`https://arch.ece.uowm.gr/convo
 Laboratory of Robotics, Embedded and Integrated Systems (ROBIS)  
 <http://arch.ece.uowm.gr>
 
-**License:** **PolyForm Noncommercial License 1.0.0 with Mandatory Attribution** — free for noncommercial use, explicitly authorizing **GFOSS / ΕΕΛΛΑΚ**, universities, research consortia, NGOs, and non-profits (documentation and visual assets additionally under **CC BY-NC-SA 4.0**). See [`LICENSE`](LICENSE).
+**License:** **GNU Affero General Public License v3.0 (`AGPL-3.0-or-later`)** — free copyleft software specifically covering network server use. See [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE).

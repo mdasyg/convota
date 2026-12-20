@@ -222,4 +222,4 @@ requests.post(f"{BASE}/api/logout", headers=auth, timeout=(10, 30))
 2. **Πάντα HTTPS** σε παραγωγή.
 3. **Κάνετε πάντα `POST /api/logout`** κατά την έξοδο ώστε να διαγραφεί το token από τη βάση.
 4. **Μην χρησιμοποιείτε ποτέ** fake domains (π.χ. `@example.com`) σε δοκιμές.
-5. **Άδεια χρήσης:** PolyForm Noncommercial License 1.0.0 με υποχρεωτική αναφορά δημιουργού (**Μηνάς Δασυγένης, ΤΗΜΜΥ, Πανεπιστήμιο Δυτικής Μακεδονίας**).
+5. **Άδεια χρήσης:** GNU Affero General Public License v3.0 (`AGPL-3.0-or-later`) — βλ. `LICENSE` και `NOTICE` (**Μηνάς Δασυγένης, ΤΗΜΜΥ, Πανεπιστήμιο Δυτικής Μακεδονίας**).
