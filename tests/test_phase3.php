@@ -16,8 +16,12 @@ use Convota\Services\QuorumService;
 use Convota\Models\Meeting;
 
 $testDbPath = __DIR__ . '/test_phase3_' . time() . '.sqlite';
+$testMailLog = __DIR__ . '/test_phase3_mail_' . time() . '.log';
 if (file_exists($testDbPath)) {
     unlink($testDbPath);
+}
+if (file_exists($testMailLog)) {
+    unlink($testMailLog);
 }
 
 echo "=== CONVOTA TEST SUITE: PHASE 3 ===\n";
@@ -165,8 +169,13 @@ try {
     $concludedMeeting = $meetingModel->getById($meetingId);
     assertTest("Meeting concluded status recorded", $concludedMeeting['status'] === 'concluded' && !empty($concludedMeeting['concluded_at']));
 
-    // 10. Presence Reminder Dispatch to Unconfigured Organizations
-    $mailer = new \Convota\Services\MailerService(['driver' => 'log'], $audit);
+    // 10. Presence Reminder Dispatch to Unconfigured Organizations (isolated mailer log)
+    $mailer = new \Convota\Services\MailerService([
+        'driver' => 'log',
+        'from_address' => 'no-reply@email.vlsi.gr',
+        'from_name' => 'Convota Test',
+        'log_file' => $testMailLog,
+    ], $audit);
     $unconfiguredOrg = $db->fetch("SELECT id, name, common_hash FROM organizations WHERE name = 'International Standards Collective'");
     $unconfiguredMembers = $db->fetchAll("SELECT email FROM users WHERE organization_id = ?", [$unconfiguredOrg['id']]);
     $emails = array_column($unconfiguredMembers, 'email');
@@ -204,6 +213,9 @@ try {
     }
     if (file_exists($testDbPath . '-shm')) {
         @unlink($testDbPath . '-shm');
+    }
+    if (file_exists($testMailLog)) {
+        @unlink($testMailLog);
     }
 }
 

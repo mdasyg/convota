@@ -37,7 +37,9 @@ function assertSec(string $desc, bool $condition): void {
 echo "=== CONVOTA SECURITY VERIFICATION SUITE ===\n";
 
 $testDb = __DIR__ . '/test_security.sqlite';
+$testSecMailLog = __DIR__ . '/test_security_mail.log';
 if (file_exists($testDb)) @unlink($testDb);
+if (file_exists($testSecMailLog)) @unlink($testSecMailLog);
 
 try {
     $testAdminPass = getenv('CONVOTA_ADMIN_PASSWORD') ?: '';
@@ -52,7 +54,12 @@ try {
     $seeder->seed();
 
     $audit = new AuditService($db);
-    $mailer = new MailerService(null, $audit);
+    $mailer = new MailerService([
+        'driver' => 'log',
+        'from_address' => 'no-reply@email.vlsi.gr',
+        'from_name' => 'Convota Security Test',
+        'log_file' => $testSecMailLog,
+    ], $audit);
 
     // -------------------------------------------------------------
     // 1. [CRIT-1] Vote Hijacking IDOR Prevention
@@ -239,6 +246,7 @@ try {
     if (file_exists($testDb)) @unlink($testDb);
     if (file_exists($testDb . '-wal')) @unlink($testDb . '-wal');
     if (file_exists($testDb . '-shm')) @unlink($testDb . '-shm');
+    if (file_exists($testSecMailLog)) @unlink($testSecMailLog);
 }
 
 echo "\n----------------------------------------\n";

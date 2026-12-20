@@ -246,22 +246,30 @@ try {
     assertP10("[A01.1] servePublicDoc blocks null-byte paths", $app->lastErrorCode === 404);
 
     // ---------------------------------------------------------
-    // 4. [A02.1] Fresh CLI init_db.php Least-Privilege Modes
+    // 4. [A02.1 / A09.1] Fresh CLI init_db.php Least-Privilege Modes & Log Truncation
     // ---------------------------------------------------------
+    mkdir($initDbDir, 0770, true);
+    $initMailLog = $initDbDir . '/mail.log';
+    file_put_contents($initMailLog, "STALE_LEGACY_BODY token=secret123\n");
     $cmd = sprintf(
-        'php %s --confirm --db=%s --admin-email=%s --admin-password=%s',
+        'php %s --confirm --db=%s --mail-log=%s --admin-email=%s --admin-password=%s',
         escapeshellarg(__DIR__ . '/../scripts/init_db.php'),
         escapeshellarg($initDbPath),
+        escapeshellarg($initMailLog),
         escapeshellarg('adminconvota@email.vlsi.gr'),
         escapeshellarg('InitPass2026!')
     );
     exec($cmd, $initOut, $initRc);
     clearstatcache(true, $initDbPath);
     clearstatcache(true, $initDbDir);
+    clearstatcache(true, $initMailLog);
     $dbMode = file_exists($initDbPath) ? (fileperms($initDbPath) & 0777) : -1;
     $dirMode = is_dir($initDbDir) ? (fileperms($initDbDir) & 0777) : -1;
+    $initLogMode = file_exists($initMailLog) ? (fileperms($initMailLog) & 0777) : -1;
+    $initLogSize = file_exists($initMailLog) ? filesize($initMailLog) : -1;
     assertP10("[A02.1] init_db.php sets DB mode 0660 (no world/exec bits)", $initRc === 0 && $dbMode === 0660);
     assertP10("[A02.1] init_db.php creates data dir with no world access", ($dirMode & 0007) === 0);
+    assertP10("[A09.1] init_db.php truncates mail.log to 0 bytes with mode 0600", $initRc === 0 && $initLogSize === 0 && $initLogMode === 0600);
 
     // ---------------------------------------------------------
     // 5. [A03.1] Single Source of Truth Version Check

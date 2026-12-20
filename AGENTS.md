@@ -24,7 +24,7 @@
 ## 2. MANDATORY OPERATIONAL WORKFLOWS & PIPELINES
 - **Git Cycle:** `git pull origin main` → edits → tests + Playwright/UX checks → `git add <specific files>` → Conventional Commit (`feat/fix/docs/chore(scope): summary`) → `git push origin main` → report commit hash. Keep `README.md` and `README-GR.md` in sync in the same commit.
 - **Test Matrix:**
-  - *Syntax & Backend:* `php -l` on modified PHP files + `MAIL_DRIVER=log php tests/run_all_tests.php` (10 phases, 245/245 PASS, zero leftover `test_*.sqlite` / `test_*.log`).
+  - *Syntax & Backend:* `php -l` on modified PHP files + `MAIL_DRIVER=log php tests/run_all_tests.php` (10 phases, 246/246 PASS, zero leftover `test_*.sqlite` / `test_*.log`, zero live `data/mail.log` pollution).
   - *Web / Playwright & UX:* NO local browsers allowed. Use remote Playwright (`http://10.100.9.111:3000/execute`) via `/projects/LLM.Minas.ToolsMethods/tools/ui_check.py --ux` inside `(ulimit -v 2097152 && timeout -k 10 15m ...)`. `overflow_elements == []`, `page_js_errors == []`, audit `fail=0` across all 6 profiles (desktop 1920×1080, laptop 1024×768, Pixel 5, 320×640, landscape, tablet). Inspect clean screenshots and follow `UI.Layout.Quality.md` §4 + `UX.Testing.md` U1–U14. Always destroy temporary sessions/cookie files in `finally`.
   - *Proxy / Custom UA:* Send custom `User-Agent` to `arch.ece.uowm.gr` (bot trap gzip bomb).
 - **Completion:** Append one-line entry to `/root/AI_agent-cli.log`, structured entry to `/root/AI_agent-cli_memories.md` and `/projects/convota/CHANGELOG_AI_memories.md`, then dispatch one Greek iMsg via `/root/imsg-notify.sh '[convota | /projects/convota] <τίτλος>' '<2-3 προτάσεις>'` and verify exit code `0`.
@@ -97,8 +97,8 @@ N/A — Tier 2 (single unified PHP web application).
 ## 7. Current State, Active Priorities & Known Risks
 - **Working:** Full meeting/presence/quorum lifecycle, secret & open voting with SHA-256 receipts, CSV import/export with HMAC verification, tamper-evident audit trail, **Proxy Authorizations (`/proxies`)**, **Remember Me (`CONVOTA_REMEMBER`)**, **M2M/Mobile REST API (`/api/*` + `/docs/API_M2M.md`)**, **CLI DB reset (`scripts/init_db.php`)**, **100% Greek plain-language UI** across all screens (`.table--stack` at `900px`), **public Greek PDF/MD user guides** with embedded real screenshots (`/docs/ODIGOS_MELON_EL.pdf`, `/docs/ODIGOS_DIACHEIRISTON_EL.pdf`), live HTTPS at `https://arch.ece.uowm.gr/convota/`.
 - **Known minor items:**
-  1. Public `https://arch.ece.uowm.gr/convota/` now emits single `X-Frame-Options: DENY` and `X-XSS-Protection: 0`, but emits duplicate `Strict-Transport-Security` (PHP + frontend proxy; requires SSH on frontend proxy).
-  2. Pre-`1.8.1` historical lines in live `data/mail.log` should be rotated/truncated before real production use.
+  1. Public `https://arch.ece.uowm.gr/convota/` emits single `X-Frame-Options: DENY` and `X-XSS-Protection: 0`, and duplicate `Strict-Transport-Security` (vhost `/home/webdevel/staging/config/nginx/arch.ece.uowm.gr:227` + backend `SecurityHeaders.php:48`). Fix: add `proxy_hide_header Strict-Transport-Security;` inside `/usr/local/etc/nginx/locations/convota.conf` on FreeBSD frontend and reload nginx.
+  2. Pre-`1.8.1` historical lines in live `data/mail.log` will be truncated automatically on `php scripts/init_db.php --confirm` (or rotate manually before production use).
   3. Accepted `ui_audit` warns: navbar `Έξοδος` `BUTTON_WRAP` heuristic (`77 px`), `ROW_GAP` on `/organizations` header checkbox group, `TARGET_44` on native `13×13` checkbox input inside full-height `<label>`.
   4. Rotate the live admin password before production deployment (tracked in `.secrets.env`).
   5. Formal assembly officer sign-off pending on A06.1 6-case proxy secrecy matrix (`auditing/Security_Audit_Convota.md`).
@@ -108,7 +108,7 @@ N/A — Tier 2 (single unified PHP web application).
 ## 8. NEXT SESSION HANDOFF
 - **Completed in last session:** 2026-12-20 (`v1.8.1`) — Remediated OWASP Top 10:2025 audit findings from `auditing/Security_Audit_Convota.md`: A02.1 least-privilege `data/` permissions (`2770` dir, `0660` DB/WAL/SHM, `0600` `mail.log`, `0640` `config.local.php`, separated private `data/` in `pull-push.sh`, updated `init_db.php` & `Database.php` + live tree), A09.1 minimized JSONL mail/audit logging + `MailerService::enableCapture()`/`redactSecrets()`, A03.1 `VERSION` single source of truth (`1.8.1`), A07.1 password-reset revocation of `remember_tokens` & `api_tokens`, A06.1 explicit proxy secrecy notices in Greek (`ballot.php`, `proxies/index.php`), Phase 10 isolated controller/edge-case test suite (`tests/test_phase10_audit_remediation.php`), updated `test_phase4.php`/`test_phase8_proxies.php`/`test_security_fixes.php`, and appended full Remediation Response & Verification Log to `auditing/Security_Audit_Convota.md`.
 - **Verified status:**
-  - All 10 PHP test suites pass (`245/245` PASS, `0` FAIL; Phase 10: `28/28`).
+  - All 10 PHP test suites pass (`246/246` PASS, `0` FAIL; Phase 10: `29/29`); zero live `data/mail.log` pollution verified.
   - Live `https://arch.ece.uowm.gr/convota/login` HTTP 200 (`CONVOTA_SESSID` flags: `secure; HttpOnly; SameSite=Strict`); `X-Frame-Options: DENY` & `X-XSS-Protection: 0` single; `Strict-Transport-Security` duplicated (frontend proxy).
   - `tools/ui_check.py --ux` on `https://arch.ece.uowm.gr/convota/login`: **6/6 PASS** (`fail=0`, `warn=0`, zero overflow/JS errors). Contact sheet visually inspected.
   - Live `/projects/convota/data/` verified `2770`/`0660`/`0600` (`www-data:www-data`).

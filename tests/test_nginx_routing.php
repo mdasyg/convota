@@ -65,8 +65,11 @@ try {
     assertTest("full_url('/auth/reset-password?token=abc') includes scheme, domain and path", 
         full_url('/auth/reset-password?token=abc') === 'https://arch.ece.uowm.gr/convota/auth/reset-password?token=abc');
 
-    // 5. MailerService link construction with discovered domain
-    $mailer = new \Convota\Services\MailerService(['driver' => 'log']);
+    // 5. MailerService link construction with discovered domain (isolated log_file)
+    $mailer = new \Convota\Services\MailerService([
+        'driver' => 'log',
+        'log_file' => sys_get_temp_dir() . '/convota_nginx_test_mail.log',
+    ]);
     $resetFullUrl = $mailer->buildFullUrl('/auth/reset-password?token=test123token');
     assertTest("Mailer buildFullUrl discovers full domain and subpath", 
         $resetFullUrl === 'https://arch.ece.uowm.gr/convota/auth/reset-password?token=test123token');

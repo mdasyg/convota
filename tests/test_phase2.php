@@ -18,8 +18,12 @@ use Convota\Models\Organization;
 use Convota\Models\User;
 
 $testDbPath = __DIR__ . '/test_phase2_' . time() . '.sqlite';
+$testMailLog = __DIR__ . '/test_phase2_mail_' . time() . '.log';
 if (file_exists($testDbPath)) {
     unlink($testDbPath);
+}
+if (file_exists($testMailLog)) {
+    unlink($testMailLog);
 }
 
 echo "=== CONVOTA TEST SUITE: PHASE 2 ===\n";
@@ -45,7 +49,12 @@ try {
     (new Seeder($db))->seed();
 
     $audit = new AuditService($db);
-    $mailer = new MailerService();
+    $mailer = new MailerService([
+        'driver' => 'log',
+        'from_address' => 'no-reply@email.vlsi.gr',
+        'from_name' => 'Convota Test',
+        'log_file' => $testMailLog,
+    ], $audit);
     $orgModel = new Organization($db, $audit, $mailer);
     $userModel = new User($db, $audit, $mailer);
     $csvService = new CsvService($db, $audit, $mailer);
@@ -216,6 +225,9 @@ CSV;
     }
     if (file_exists($testDbPath . '-shm')) {
         @unlink($testDbPath . '-shm');
+    }
+    if (file_exists($testMailLog)) {
+        @unlink($testMailLog);
     }
 }
 

@@ -20,7 +20,8 @@ and this project adheres to Semantic Versioning.
 - **A03.1 (Single Source of Truth Version)**: Added `VERSION` (`1.8.1`) read directly by `config/config.php`, eliminating the `1.7.0` vs `1.8.0` mismatch.
 
 ### Added
-- **Phase 10 Test Suite (`tests/test_phase10_audit_remediation.php`)**: Isolated controller-level and edge-case regression suite covering A01.1 (CRIT-1, CRIT-2, `/docs/*`), A02.1, A03.1, A05.1, A07.1, A08.1 (MED-4), A08.2, A09.1, and A10.1. Updated `test_phase4.php`, `test_phase8_proxies.php`, and `test_security_fixes.php` to avoid polluting live `data/mail.log` and use in-memory message capture.
+- **Phase 10 Test Suite (`tests/test_phase10_audit_remediation.php`)**: Isolated controller-level and edge-case regression suite covering A01.1 (CRIT-1, CRIT-2, `/docs/*`), A02.1, A03.1, A05.1, A07.1, A08.1 (MED-4), A08.2, A09.1 (incl. `init_db.php` log truncation), and A10.1. Isolated ALL remaining legacy tests (`test_phase1/2/3/4/5/8/security_fixes/nginx_routing`) from live `data/mail.log` (zero pollution verified).
+- **CLI Log Truncation (`scripts/init_db.php`)**: Truncates `data/mail.log` (and `data/*.log` on default reset, or `--mail-log=PATH`) to 0 bytes with mode `0600` (`www-data:www-data`). Safe with `--db=` test overrides (never touches live `mail.log`).
 
 ## [1.8.0] - 2026-12-20
 ### Added

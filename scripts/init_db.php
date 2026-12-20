@@ -30,23 +30,32 @@ use Convota\Auth\AuthService;
 use Convota\Services\AuditService;
 
 $config = require __DIR__ . '/../config/config.php';
-$options = getopt('', ['confirm', 'admin-email:', 'admin-password:', 'admin-name:', 'admin-surname:', 'db:', 'help']);
+$options = getopt('', ['confirm', 'admin-email:', 'admin-password:', 'admin-name:', 'admin-surname:', 'db:', 'mail-log:', 'help']);
 
 if (isset($options['help'])) {
     echo "Convota CLI Database Reset Tool\n";
     echo "Usage:\n";
-    echo "  php scripts/init_db.php --confirm [--admin-email=...] [--admin-password=...] [--db=...]\n\n";
+    echo "  php scripts/init_db.php --confirm [--admin-email=...] [--admin-password=...] [--db=...] [--mail-log=...]\n\n";
     echo "Options:\n";
-    echo "  --confirm              Required safety flag confirming ALL data will be wiped.\n";
+    echo "  --confirm              Required safety flag confirming ALL data and logs will be wiped.\n";
     echo "  --admin-email=EMAIL    Admin email (default: env CONVOTA_ADMIN_EMAIL or adminconvota@email.vlsi.gr).\n";
     echo "  --admin-password=PASS  Admin password (default: env CONVOTA_ADMIN_PASSWORD or generated securely).\n";
     echo "  --admin-name=NAME      Admin first name (default: System).\n";
     echo "  --admin-surname=SUR    Admin surname (default: Administrator).\n";
     echo "  --db=PATH              Override SQLite database path (default: config/config.php path).\n";
+    echo "  --mail-log=PATH        Override mail log path to truncate (default: <db-dir>/mail.log or config mail.log_file).\n";
     exit(0);
 }
 
-$dbPath = isset($options['db']) ? (string)$options['db'] : (string)$config['database']['path'];
+$customDb = isset($options['db']);
+$dbPath = $customDb ? (string)$options['db'] : (string)$config['database']['path'];
+if (isset($options['mail-log'])) {
+    $mailLogPath = (string)$options['mail-log'];
+} elseif ($customDb) {
+    $mailLogPath = dirname($dbPath) . '/mail.log';
+} else {
+    $mailLogPath = (string)($config['mail']['log_file'] ?? (dirname($dbPath) . '/mail.log'));
+}
 $adminEmail = strtolower(trim((string)($options['admin-email'] ?? (getenv('CONVOTA_ADMIN_EMAIL') ?: 'adminconvota@email.vlsi.gr'))));
 $adminName = trim((string)($options['admin-name'] ?? 'System'));
 $adminSurname = trim((string)($options['admin-surname'] ?? 'Administrator'));
@@ -117,7 +126,37 @@ $audit->log('system_initialized', $adminId, null, [
     'sample_data' => false
 ], '127.0.0.1', 'CLI');
 
-// 4. Match www-data ownership & enforce least-privilege permissions (no execute bits, no world access)
+// 4. Truncate runtime log file(s) cleanly (e.g. mail.log) so no stale test/prior entries remain
+$logsToTruncate = [];
+if (isset($options['mail-log'])) {
+    $logsToTruncate[] = $mailLogPath;
+} elseif (!$customDb) {
+    $logsToTruncate[] = $mailLogPath;
+    if (is_dir($dir)) {
+        foreach (glob($dir . '/*.log') ?: [] as $extraLog) {
+            if (!in_array($extraLog, $logsToTruncate, true)) {
+                $logsToTruncate[] = $extraLog;
+            }
+        }
+    }
+} elseif (file_exists($mailLogPath)) {
+    $logsToTruncate[] = $mailLogPath;
+}
+$truncatedLogs = [];
+foreach ($logsToTruncate as $logPath) {
+    $logDir = dirname($logPath);
+    if (!is_dir($logDir)) {
+        continue;
+    }
+    if (@file_put_contents($logPath, '', LOCK_EX) === false) {
+        fwrite(STDERR, "[ERROR] Could not truncate log file: {$logPath}\n");
+        exit(1);
+    }
+    @chmod($logPath, 0600);
+    $truncatedLogs[] = $logPath;
+}
+
+// 5. Match www-data ownership & enforce least-privilege permissions (no execute bits, no world access)
 $isRoot = function_exists('posix_geteuid') && posix_geteuid() === 0;
 $defaultDataDir = realpath(__DIR__ . '/../data');
 $resolvedDir = realpath($dir);
@@ -136,15 +175,26 @@ if ($isRoot) {
             @chmod($dbFile, 0660);
         }
     }
+    foreach ($truncatedLogs as $logPath) {
+        @chown($logPath, 'www-data');
+        @chgrp($logPath, 'www-data');
+        @chmod($logPath, 0600);
+    }
 } else {
     foreach ([$dbPath, "{$dbPath}-wal", "{$dbPath}-shm"] as $dbFile) {
         if (file_exists($dbFile)) {
             @chmod($dbFile, 0660);
         }
     }
+    foreach ($truncatedLogs as $logPath) {
+        @chmod($logPath, 0600);
+    }
 }
 
 echo "[OK] Convota database initialized cleanly at: {$dbPath}\n";
+foreach ($truncatedLogs as $logPath) {
+    echo "[OK] Log file truncated (0 bytes, mode 0600): {$logPath}\n";
+}
 echo "[OK] Admin account created: {$adminEmail} (id={$adminId})\n";
 if ($generated) {
     echo "[OK] Generated one-time admin password (save it now): {$adminPassword}\n";

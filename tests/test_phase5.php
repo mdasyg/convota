@@ -17,10 +17,16 @@ use Convota\Security\SecurityHeaders;
 use Convota\Controllers\ApiController;
 use Convota\Models\Meeting;
 use Convota\Models\Proposal;
+use Convota\Services\AuditService;
+use Convota\Services\MailerService;
 
 $testDbPath = __DIR__ . '/test_phase5_' . time() . '.sqlite';
+$testMailLog = __DIR__ . '/test_phase5_mail_' . time() . '.log';
 if (file_exists($testDbPath)) {
     unlink($testDbPath);
+}
+if (file_exists($testMailLog)) {
+    unlink($testMailLog);
 }
 
 echo "=== CONVOTA TEST SUITE: PHASE 5 ===\n";
@@ -48,9 +54,21 @@ try {
     App::setInstance(null);
     $app = App::getInstance();
 
+    // Isolate App's mailer & HashAuth mailer so Phase 5 never writes to live data/mail.log
+    $audit = $app->getAudit();
+    $mailer = new MailerService([
+        'driver' => 'log',
+        'from_address' => 'no-reply@email.vlsi.gr',
+        'from_name' => 'Convota Test',
+        'log_file' => $testMailLog,
+    ], $audit);
+    $mailerProp = new ReflectionProperty(App::class, 'mailer');
+    $mailerProp->setAccessible(true);
+    $mailerProp->setValue($app, $mailer);
+
     // 1. Setup Sample Meeting and Open Proposal for API Testing
-    $meetingModel = new Meeting($db);
-    $proposalModel = new Proposal($db);
+    $meetingModel = new Meeting($db, $audit);
+    $proposalModel = new Proposal($db, $audit, $mailer);
 
     $meetingId = $meetingModel->create([
         'title' => 'API Integration Assembly 2026',
@@ -162,6 +180,9 @@ try {
     }
     if (file_exists($testDbPath . '-shm')) {
         @unlink($testDbPath . '-shm');
+    }
+    if (file_exists($testMailLog)) {
+        @unlink($testMailLog);
     }
 }
 

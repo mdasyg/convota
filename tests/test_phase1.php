@@ -12,14 +12,19 @@ use Convota\Database\Database;
 use Convota\Database\Migrations;
 use Convota\Database\Seeder;
 use Convota\Services\AuditService;
+use Convota\Services\MailerService;
 use Convota\Auth\AuthService;
 use Convota\Auth\HashAuth;
 use Convota\Security\Csrf;
 use Convota\Security\Validator;
 
 $testDbPath = __DIR__ . '/test_phase1_' . time() . '.sqlite';
+$testMailLog = __DIR__ . '/test_phase1_mail_' . time() . '.log';
 if (file_exists($testDbPath)) {
     unlink($testDbPath);
+}
+if (file_exists($testMailLog)) {
+    unlink($testMailLog);
 }
 
 echo "=== CONVOTA TEST SUITE: PHASE 1 ===\n";
@@ -121,8 +126,14 @@ try {
     $loginNewPass = $auth->login('adminconvota@email.vlsi.gr', 'NewSecurePassword2026!');
     assertTest("Login with new password succeeds", $loginNewPass['success'] === true);
 
-    // 6. Organization Common Access Hash Auth
-    $hashAuth = new HashAuth($db, $audit);
+    // 6. Organization Common Access Hash Auth (isolated mailer log)
+    $mailer = new MailerService([
+        'driver' => 'log',
+        'from_address' => 'no-reply@email.vlsi.gr',
+        'from_name' => 'Convota Test',
+        'log_file' => $testMailLog,
+    ], $audit);
+    $hashAuth = new HashAuth($db, $audit, $mailer);
     $orgHash = $presOrg['common_hash'];
 
     $hashLogin = $hashAuth->loginWithHash($orgHash);
@@ -166,6 +177,9 @@ try {
     }
     if (file_exists($testDbPath . '-shm')) {
         @unlink($testDbPath . '-shm');
+    }
+    if (file_exists($testMailLog)) {
+        @unlink($testMailLog);
     }
 }
 
