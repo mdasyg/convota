@@ -101,12 +101,25 @@ if [ `whoami` != "webdevel" ]; then
     elif id www-data > /dev/null 2>&1; then
         chown -R root:www-data .
         chmod -R u=rwX,g=rX,o= .
-        for d in data public/cache public/uploads stats; do
+        if [ -f "config/config.local.php" ]; then
+            chown root:www-data config/config.local.php
+            chmod 0640 config/config.local.php
+        fi
+        # Private runtime data directory: least-privilege, no world access, no +x on files
+        if [ -d "data" ]; then
+            chown -R www-data:www-data data
+            find data -type d -exec chmod 2770 {} + 2>/dev/null
+            find data -type f -exec chmod 0660 {} + 2>/dev/null
+            if [ -f "data/mail.log" ]; then
+                chmod 0600 data/mail.log
+            fi
+        fi
+        # Public writable directories (separated from private data/)
+        for d in public/cache public/uploads stats; do
             if [ -d "$d" ]; then
-
                 chown -R www-data:www-data "$d"
-                chmod -R u=rwX,g=rwX,o=rX "$d"
-                find "$d" -type d -exec chmod g+s {} + 2>/dev/null
+                find "$d" -type d -exec chmod 2775 {} + 2>/dev/null
+                find "$d" -type f -exec chmod 0664 {} + 2>/dev/null
             fi
         done
     else

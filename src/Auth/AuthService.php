@@ -537,6 +537,16 @@ class AuthService
             WHERE id = ?
         ", [$newHash, $user['id']]);
 
+        // Revoke all persistent credentials on password reset (OWASP A07.1)
+        $hasRemember = $this->db->fetch("SELECT name FROM sqlite_master WHERE type='table' AND name='remember_tokens'");
+        if ($hasRemember) {
+            $this->db->execute("DELETE FROM remember_tokens WHERE user_id = ?", [(int)$user['id']]);
+        }
+        $hasApiTokens = $this->db->fetch("SELECT name FROM sqlite_master WHERE type='table' AND name='api_tokens'");
+        if ($hasApiTokens) {
+            $this->db->execute("DELETE FROM api_tokens WHERE user_id = ?", [(int)$user['id']]);
+        }
+
         if ($this->audit) {
             $this->audit->log('password_reset_completed', (int)$user['id'], $user['organization_id'] ? (int)$user['organization_id'] : null);
         }

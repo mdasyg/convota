@@ -89,10 +89,12 @@ foreach ([$dbPath, "{$dbPath}-wal", "{$dbPath}-shm"] as $f) {
     }
 }
 
-// Ensure data directory exists
+// Ensure data directory exists with least-privilege permissions (no world access)
 $dir = dirname($dbPath);
+$dirCreated = false;
 if (!is_dir($dir)) {
-    mkdir($dir, 0775, true);
+    mkdir($dir, 0770, true);
+    $dirCreated = true;
 }
 
 // 2. Run all schema migrations fresh
@@ -115,11 +117,31 @@ $audit->log('system_initialized', $adminId, null, [
     'sample_data' => false
 ], '127.0.0.1', 'CLI');
 
-// 4. Match www-data ownership if run as root so PHP-FPM can write immediately
-if (function_exists('posix_geteuid') && posix_geteuid() === 0) {
-    @chown($dbPath, 'www-data');
-    @chgrp($dbPath, 'www-data');
-    @chmod($dbPath, 0664);
+// 4. Match www-data ownership & enforce least-privilege permissions (no execute bits, no world access)
+$isRoot = function_exists('posix_geteuid') && posix_geteuid() === 0;
+$defaultDataDir = realpath(__DIR__ . '/../data');
+$resolvedDir = realpath($dir);
+$manageDirPerms = $dirCreated || ($defaultDataDir !== false && $resolvedDir === $defaultDataDir);
+
+if ($isRoot) {
+    if ($manageDirPerms) {
+        @chown($dir, 'www-data');
+        @chgrp($dir, 'www-data');
+        @chmod($dir, 02770);
+    }
+    foreach ([$dbPath, "{$dbPath}-wal", "{$dbPath}-shm"] as $dbFile) {
+        if (file_exists($dbFile)) {
+            @chown($dbFile, 'www-data');
+            @chgrp($dbFile, 'www-data');
+            @chmod($dbFile, 0660);
+        }
+    }
+} else {
+    foreach ([$dbPath, "{$dbPath}-wal", "{$dbPath}-shm"] as $dbFile) {
+        if (file_exists($dbFile)) {
+            @chmod($dbFile, 0660);
+        }
+    }
 }
 
 echo "[OK] Convota database initialized cleanly at: {$dbPath}\n";

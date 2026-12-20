@@ -18,8 +18,12 @@ use Convota\Services\VotingService;
 use Convota\Models\Proposal;
 
 $testDbPath = __DIR__ . '/test_phase4_' . time() . '.sqlite';
+$testMailLog = __DIR__ . '/test_phase4_mail_' . time() . '.log';
 if (file_exists($testDbPath)) {
     unlink($testDbPath);
+}
+if (file_exists($testMailLog)) {
+    unlink($testMailLog);
 }
 
 echo "=== CONVOTA TEST SUITE: PHASE 4 ===\n";
@@ -45,7 +49,13 @@ try {
     (new Seeder($db))->seed();
 
     $audit = new AuditService($db);
-    $mailer = new MailerService();
+    $mailer = new MailerService([
+        'driver' => 'log',
+        'from_address' => 'no-reply@email.vlsi.gr',
+        'from_name' => 'Convota Test',
+        'log_file' => $testMailLog,
+    ], $audit);
+    $mailer->enableCapture(true);
     $proposalModel = new Proposal($db, $audit, $mailer);
     $votingService = new VotingService($db, $audit, $mailer);
 
@@ -233,9 +243,18 @@ try {
     assertTest("Open vote results unsealed", $openResults !== null && !empty($openResults['roll_call']));
     assertTest("Roll call records voter name and organization", $openResults['roll_call'][0]['representative_name'] === 'Minas Dasygenis' && $openResults['roll_call'][0]['organization_name'] === $uowm['name']);
 
-    // 11. Mailer Notification Verification
-    $mailLog = file_exists(__DIR__ . '/../data/mail.log') ? file_get_contents(__DIR__ . '/../data/mail.log') : '';
-    assertTest("Intra-organization vote confirmation email dispatched to members", str_contains($mailLog, '[Vote Confirmed] Your Organization Cast a Vote'));
+    // 11. Mailer Notification Verification (in-memory capture; persistent log stays minimized)
+    $captured = $mailer->getCapturedMessages();
+    $foundVoteConfirm = false;
+    foreach ($captured as $msg) {
+        if (str_contains((string)$msg['subject'], '[Vote Confirmed] Your Organization Cast a Vote')) {
+            $foundVoteConfirm = true;
+            break;
+        }
+    }
+    assertTest("Intra-organization vote confirmation email dispatched to members", $foundVoteConfirm);
+    $mailLog = file_exists($testMailLog) ? (string)file_get_contents($testMailLog) : '';
+    assertTest("Persistent mail.log excludes email body and subject free-text", !str_contains($mailLog, '[Vote Confirmed] Your Organization Cast a Vote') && str_contains($mailLog, '"event_type":"vote_cast_alert"'));
 
 } catch (\Throwable $e) {
     echo "EXCEPTION: " . $e->getMessage() . "\n" . $e->getTraceAsString() . "\n";
@@ -249,6 +268,9 @@ try {
     }
     if (file_exists($testDbPath . '-shm')) {
         @unlink($testDbPath . '-shm');
+    }
+    if (file_exists($testMailLog)) {
+        @unlink($testMailLog);
     }
 }
 

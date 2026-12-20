@@ -4,6 +4,7 @@
 **Date:** 2026-12-20<br>
 **Project:** `/projects/convota`<br>
 **Version under review:** [48d2bea6e0c2797dbe0d44026d04242470d83071](https://github.com/mdasyg/convota/tree/48d2bea6e0c2797dbe0d44026d04242470d83071), `main`<br>
+**Remediation update:** `v1.8.1` (2026-12-20) — βλ. ενότητα [Remediation Response & Verification Log (v1.8.1)](#remediation-response--verification-log-v181--2026-12-20) στο τέλος του εγγράφου. Το αρχικό στιγμιότυπο του `48d2bea` διατηρείται αυτούσιο για επανέλεγχο.<br>
 **Scope:** [OWASP Top 10:2025](https://top10.owasp.org/2025/), toolkit 1.157, SecurityAudit.OWASP v4. Απογραφή πηγαίου κώδικα, δειγματοληπτική επιβεβαίωση αμυντικών μηχανισμών, έλεγχος συμφωνίας με τις δηλωμένες πολιτικές και εκτέλεση των υφιστάμενων δοκιμών σε απομόνωση.<br>
 
 ---
@@ -252,6 +253,138 @@
 
 1. **agent02 · A05.1, A07.1** — Διατήρηση ελέγχων ανά τύπο εξόδου και κύκλο ζωής διαπιστευτηρίου. Αν ανακτηθεί η αρχική αναφορά, συμπλήρωσε την αντιστοίχιση των ιστορικών IDs και την έκδοσή της.
 2. Για κάθε ολοκληρωμένη ενέργεια κατέγραψε σε επόμενο έγγραφο το ID, το commit, το αντίστοιχο test, το αποτέλεσμα και τυχόν εκκρεμότητα εγκατάστασης. Διατήρησε το παρόν ως στιγμιότυπο του `48d2bea`.
+
+---
+
+## Remediation Response & Verification Log (v1.8.1 — 2026-12-20)
+
+**Implemented by:** Antigravity (Gemini Helium)<br>
+**Date:** 2026-12-20<br>
+**Baseline snapshot:** `48d2bea` (διατηρείται αυτούσιο ανωτέρω)<br>
+**Remediated version:** `1.8.1` (`VERSION`, `config/config.php`, `CHANGELOG.md`) — το ακριβές commit hash της διόρθωσης παραδίδεται στο Git log (`main`) και στο μήνυμα παράδοσης.<br>
+**Scope:** Αντιμετώπιση όλων των τεχνικών ευρημάτων και των αιτημάτων τεκμηρίωσης/δοκιμών (A01.1–A10.1, CRIT-1/CRIT-2/MED-4) χωρίς σιωπηρή αλλαγή του κανόνα δοκιμαστικού γραμματοκιβωτίου (`convota@email.vlsi.gr`), της υποχρεωτικής ενημέρωσης εξουσιοδοτούντος (`AGENTS.md:76`) ή του σχήματος ανώνυμων ψήφων (`anonymous_ballots`).
+
+### 1. Σύνοψη Αποτελεσμάτων Επαλήθευσης (`v1.8.1`)
+
+- **Syntax lint:** `php -l` PASS (12/12 τροποποιημένα/νέα PHP αρχεία), `sh -n pull-push.sh` OK.
+- **Αυτοματοποιημένες δοκιμές (`MAIL_DRIVER=log php tests/run_all_tests.php`):** **10/10 σουίτες, 245 PASS, 0 FAIL** (προστέθηκε η νέα απομονωμένη σουίτα `tests/test_phase10_audit_remediation.php`, 28/28 PASS).
+
+| Φάση | Αρχείο / Αντικείμενο | PASS | FAIL |
+|---|---|---:|---:|
+| 1 | `tests/test_phase1.php` (Βάση, ταυτοποίηση, βασικοί μηχανισμοί) | 31 | 0 |
+| 2 | `tests/test_phase2.php` (Φορείς, μέλη, CSV) | 39 | 0 |
+| 3 | `tests/test_phase3.php` (Συνελεύσεις, παρουσίες, απαρτία) | 27 | 0 |
+| 4 | `tests/test_phase4.php` (Ψήφος, καταμέτρηση, απομονωμένος mailer capture) | 28 | 0 |
+| 5 | `tests/test_phase5.php` (API controller και CSRF) | 12 | 0 |
+| 6 | `tests/test_nginx_routing.php` (URL helpers και υποδιαδρομές) | 16 | 0 |
+| 7 | `tests/test_security_fixes.php` (Ιστορικές διορθώσεις + MED-1 JSONL ελαχιστοποίηση) | 25 | 0 |
+| 8 | `tests/test_phase8_proxies.php` (Εξουσιοδοτήσεις + in-memory email capture) | 22 | 0 |
+| 9 | `tests/test_phase9_features.php` (Remember Me, API token, `init_db.php`) | 17 | 0 |
+| 10 | `tests/test_phase10_audit_remediation.php` (Νέα σουίτα: controllers, A01.1–A10.1) | 28 | 0 |
+| **Σύνολο** | **10 σουίτες** | **245** | **0** |
+
+- **Playwright / UX έλεγχος (`tools/ui_check.py --ux`):** `https://arch.ece.uowm.gr/convota/login` — **6/6 profiles PASS** (`desktop`, `laptop`, `mobile`, `reflow320`, `landscape`, `tablet`), `http_status=200`, `overflow_elements=[]`, `page_js_errors=[]`, `audit fail=0`, `warn=0`. Έγινε οπτική επιθεώρηση του contact sheet.
+
+### 2. Αναλυτικός Πίνακας Διορθώσεων ανά Εύρημα
+
+| ID | Αρχική Βαθμίδα | Νέα Κατάσταση | Τροποποιημένα Αρχεία & Γραμμές | Τι έγινε & Επαλήθευση |
+|---|---|---|---|---|
+| **A01.1** | INFO | **VERIFIED (Controller-level)** | `tests/test_phase10_audit_remediation.php` (νέο) | Προστέθηκαν απομονωμένες δοκιμές στους πραγματικούς controllers: `AuditController::index()` (403 σε `member`/`president`, επιτρέπεται σε `admin` με `verifyChain() === true`), `CsvController::exportMembers()` & `exportOrganizations()` (403 σε `member`/`president`), `VoteController::castVote()` (αγνοεί πλαστά `$_POST['organization_id']`/`user_id` και χρησιμοποιεί αποκλειστικά τη συνεδρία), και `App::servePublicDoc()` (μπλοκάρει `../` και null-byte με 404). |
+| **A02.1** | **MEDIUM** | **FIXED** | `scripts/init_db.php:84-90,115-145`, `pull-push.sh:101-127`, `src/Database/Database.php:30-56`, live `/projects/convota/data/` | Ενοποιήθηκε η πολιτική ελάχιστων δικαιωμάτων: (1) Το `init_db.php` δημιουργεί νέο φάκελο με `0770`, ορίζει `2770` (`www-data:www-data`) στον φάκελο `data/` (ή νέο φάκελο, χωρίς να αλλάζει δικαιώματα του `/tmp` σε δοκιμές) και `0660` στη βάση και στα `-wal`/`-shm` (χωρίς world access, χωρίς `+x`). (2) Το `pull-push.sh` διαχωρίζει ρητά το ιδιωτικό `data/` (`2770` dirs, `0660` files, `0600` στο `data/mail.log`, `0640 root:www-data` στο `config/config.local.php`) από τους δημόσιους καταλόγους (`public/cache`, `public/uploads`, `stats`: `2775`/`0664`, χωρίς `+x` σε απλά αρχεία). (3) Το `Database.php` ορίζει `0660` σε νεοδημιουργημένα DB/WAL/SHM αρχεία. (4) Εφαρμόστηκαν τα νέα δικαιώματα στο live `/projects/convota/data/` και επιβεβαιώθηκε HTTP 200 στο `https://arch.ece.uowm.gr/convota/login`. **Test:** Phase 10 (`init_db.php sets DB mode 0660`, `no world access`). |
+| **A02.2** | INFO | **VERIFIED LIVE (με 1 υπολειπόμενο header)** | Καμία αλλαγή κώδικα — τεκμηρίωση ζωντανών headers (βλ. §4) | Ελέγχθηκαν ζωντανά οι τελικές αποκρίσεις HTTPS (`https://arch.ece.uowm.gr/convota/{login,api/me,docs/API_M2M.md}`). Το `X-Frame-Options: DENY` και το `X-XSS-Protection: 0` εκδίδονται πλέον **μία φορά**. Ωστόσο, το **`Strict-Transport-Security`** εκδίδεται **δύο φορές** (από PHP `SecurityHeaders` και από το frontend proxy). Παραμένει ανοικτό μόνο ως συντονισμός με τον διαχειριστή του frontend proxy (χωρίς πρόσβαση SSH από τον `agent02`). |
+| **A03.1** | **LOW** | **FIXED** | `VERSION` (νέο), `config/config.php:11-22`, `CHANGELOG.md:10-23`, `AGENTS.md` | Προστέθηκε μοναδική πηγή αλήθειας `VERSION` (`1.8.1`), την οποία διαβάζει απευθείας το `config/config.php` (εξαλείφθηκε η ασυμφωνία `1.7.0` vs `1.8.0`). Καταγράφηκαν οι πραγματικές εκδόσεις runtime του `agent02` (βλ. §4) και ενημερώθηκε το `AGENTS.md` για τις **10 σουίτες / 245 δοκιμές**. **Test:** Phase 10 (`config/config.php reads exact VERSION`, `CHANGELOG.md includes release [1.8.1]`). |
+| **A04.1** | INFO | **VERIFIED LIVE & DOCUMENTED** | Καμία αλλαγή κρυπτογραφίας — πίνακας κύκλου ζωής διαπιστευτηρίων (§6) | Επιβεβαιώθηκαν ζωντανά στο HTTPS όριο οι σημαίες του cookie συνεδρίας χωρίς αποθήκευση τιμής: `Set-Cookie: CONVOTA_SESSID=<REDACTED>; path=/; secure; HttpOnly; SameSite=Strict`. Καταγράφηκε πίνακας κύκλου ζωής για όλα τα είδη διαπιστευτηρίων (μόνο ονόματα/ιδιότητες, χωρίς μυστικά). |
+| **A05.1** | INFO | **TESTED** | `tests/test_phase10_audit_remediation.php` | Επιβεβαιώθηκε ότι ελληνικοί τίτλοι με αποστρόφους, εισαγωγικά και γωνιακές αγκύλες (`«Έλεγχος» 'Α' & "Β" <tag>`) αποθηκεύονται/ανακτώνται αυτούσιοι μέσω PDO και ότι το παραγόμενο CSV οργανισμών (`exportOrganizationsCsv`) διατηρεί σταθερό πλήθος στηλών. |
+| **A06.1** | **MEDIUM** | **MITIGATED — Policy sign-off pending** | `src/Views/proposals/ballot.php:107-109`, `src/Views/proxies/index.php:83` | **Δεν τροποποιήθηκε** το σχήμα `anonymous_ballots`, η ειδοποίηση επιλογής στον εξουσιοδοτούντα (`AGENTS.md:76`) ή το δοκιμαστικό γραμματοκιβώτιο (`convota@email.vlsi.gr`). Αποσαφηνίστηκε ρητά στα ελληνικά τόσο στην οθόνη δημιουργίας εξουσιοδότησης (`/proxies`) όσο και στο ψηφοδέλτιο (`/proposals/vote`) ότι **σε μυστική ψηφοφορία με εξουσιοδότηση**, το ψηφοδέλτιο παραμένει ασύνδετο στον πίνακα `anonymous_ballots`, ενώ η επιλογή γνωστοποιείται αποκλειστικά στον εξουσιοδοτούντα φορέα μέσω email. Παραδόθηκε ο πλήρης πίνακας 6 περιπτώσεων (§5) για επίσημη έγκριση από τον υπεύθυνο της συνέλευσης. |
+| **A07.1** | INFO | **HARDENED & TESTED** | `src/Auth/AuthService.php:533-552`, `tests/test_phase10_audit_remediation.php` | Στο `AuthService::resetPasswordWithToken()` προστέθηκε άμεση ανάκληση **όλων** των `remember_tokens` και `api_tokens` του χρήστη κατά την επαναφορά συνθηματικού. Επιβεβαιώθηκε σε δοκιμή ότι απενεργοποιημένο μέλος (`is_active = 0`) απορρίπτεται τόσο από Bearer API token όσο και από `CONVOTA_REMEMBER`. |
+| **A08.1** | INFO | **VERIFIED (Controller-level)** | `tests/test_phase10_audit_remediation.php` | Επιβεβαιώθηκε στον πραγματικό `CsvController::commit()` ότι τροποποιημένο `rows_json` απορρίπτεται με `403` και **0 εγγραφές** στη βάση, ενώ έγκυρα rows προεπισκόπησης καταχωρούνται ακέραια (`0 -> 1` φορέας). |
+| **A08.2** | INFO | **TESTED (Multi-proxy)** | `tests/test_phase10_audit_remediation.php` | Επιβεβαιώθηκε ότι επαναλαμβανόμενη υποβολή με το ίδιο `idempotency_key` σε μυστική ψηφοφορία **με πολλαπλές εξουσιοδοτήσεις** επιστρέφει `idempotent_replay=true` και διατηρεί ακριβώς `3` γραμμές στο `vote_participation`, `1` γραμμή στο `anonymous_ballots` και συνολικό βάρος `4.0`. |
+| **A09.1** | **MEDIUM** | **FIXED (code & tests)** | `src/Services/MailerService.php:12-69,140-198`, `tests/test_phase4.php`, `tests/test_phase8_proxies.php`, `tests/test_security_fixes.php:156-180`, `tests/test_phase10_audit_remediation.php` | Το `MailerService` γράφει πλέον στο `data/mail.log` (mode `0600`) **αποκλειστικά ελαχιστοποιημένα δομημένα JSONL μεταδεδομένα**: `timestamp`, `correlation_id` (τυχαίο 16-hex, ανεξάρτητο από την επιλογή), `event_type`, `status`, `driver`, `recipient` (`[INVALID_ADDRESS]` αν είναι άκυρο), και `reason` (μέσω `MailerService::redactSecrets()` για απόκρυψη `token=`, `hash=`, `key=`, `password=`, `cvt_...`). **Δεν καταγράφονται πλέον** σώμα email, επιλογή ψηφοφορίας, τίτλος/free-text θέματος (`subject`) ή διαπιστευτήρια — ούτε στο `mail.log` ούτε στα `audit_logs` (`email_sent`/`email_failed`). Προστέθηκε in-memory capture API (`enableCapture()`, `getCapturedMessages()`, `clearCapturedMessages()`) αποκλειστικά για τις δοκιμές. **Εκκρεμεί:** διατήρηση/περιστροφή παλαιότερων γραμμών προ-`1.8.1` στο live `mail.log` και ορισμός αποδέκτη/μηχανισμού ειδοποίησης (βλ. §7). |
+| **A10.1** | INFO | **VERIFIED** | `tests/test_phase10_audit_remediation.php` | Επιβεβαιώθηκε ότι το `config/config.php` έχει εξ ορισμού `debug === false` (όταν δεν ορίζεται `APP_DEBUG`). Σε απομονωμένες δοκιμές επιβεβαιώθηκε: (α) αποτυχία πριν από το commit (άκυρη επιλογή) αφήνει `0` μερικές εγγραφές σε `vote_participation` και `anonymous_ballots`· (β) αποτυχία αποστολής email καταγράφεται καθαρά ως `email_failed` χωρίς διαρροή σώματος ή μυστικών. |
+
+### 3. Ενημέρωση Πίνακα Ιστορικών Ελέγχων (`835898c`)
+
+| ID | Προηγούμενη Κατάσταση | Νέα Κατάσταση (`v1.8.1`) | Τεκμήριο |
+|---|---|---|---|
+| **CRIT-1** | UNVERIFIED | **FIXED / TESTED (Controller-level)** | `VoteController::castVote()` ελέγχθηκε απευθείας στο Phase 10 με πλαστό `$_POST['organization_id']`/`user_id` — η ψήφος καταχωρήθηκε αποκλειστικά στον φορέα της συνεδρίας (`EORN`, όχι `UOWM`). |
+| **CRIT-2** | UNVERIFIED | **FIXED / TESTED (Controller-level)** | `CsvController::exportMembers()` & `exportOrganizations()` ελέγχθηκαν απευθείας στο Phase 10 — επέστρεψαν `403` τόσο για `member` όσο και για `president`. |
+| **HIGH-2** | UNVERIFIED | **UNVERIFIED (λειτουργική πολιτική)** | Ο κώδικας διατηρεί τις δικλίδες `HashAuth` & `AuthController`. Παραμένει εκκρεμής η τεκμηρίωση λειτουργικής διαχείρισης των συνδέσμων κοινής πρόσβασης φορέων. |
+| **HIGH-4** | UNVERIFIED | **UNVERIFIED (λειτουργικό περιβάλλον)** | Ο έλεγχος προειδοποίησης στο `DashboardController` διαβάζει μόνο `CONVOTA_ADMIN_PASSWORD` από env (κανένας plaintext κωδικός στον κώδικα). Απαιτείται επιβεβαίωση περιστροφής του παραγωγικού admin κωδικού. |
+| **MED-4** | UNVERIFIED | **FIXED / TESTED (Controller-level)** | `CsvController::commit()` ελέγχθηκε απευθείας στο Phase 10 — πλαστογραφημένο `rows_json` απορρίφθηκε με `403` και `0` εγγραφές στη βάση. |
+| HIGH-1, HIGH-3, MED-1, MED-2, LOW-1, LOW-2 | FIXED | **FIXED** | Επαληθεύτηκαν εκ νέου στη σουίτα `test_security_fixes.php` (25/25 PASS). Το MED-1 αναβαθμίστηκε επιπλέον ώστε να αποκλείει πλήρως το σώμα του email από το `mail.log`. |
+
+### 4. Ζωντανά Τεκμήρια Περιβάλλοντος (`agent02`, 2026-12-20, χωρίς μυστικά)
+
+**Εκδόσεις runtime (`agent02`):**
+- `PHP 8.4.28 (cli)` & `PHP 8.4.28 (fpm-fcgi)`
+- `SQLite 3.46.1`
+- `nginx/1.26.3`
+
+**Δικαιώματα ιδιωτικών αρχείων μετά τη διόρθωση A02.1:**
+
+| Διαδρομή | Owner:Group | Mode | Παρατήρηση |
+|---|---|---|---|
+| `/projects/convota/data/` | `www-data:www-data` | `2770` (`drwxrws---`) | Setgid, μηδέν world access |
+| `/projects/convota/data/convota.sqlite` | `www-data:www-data` | `0660` (`-rw-rw----`) | Μηδέν `+x`, μηδέν world access |
+| `/projects/convota/data/.htaccess`, `.gitkeep` | `www-data:www-data` | `0660` (`-rw-rw----`) | Μηδέν `+x`, μηδέν world access |
+| `/projects/convota/data/mail.log` | `www-data:www-data` | `0600` (`-rw-------`) | Νέες γραμμές: ελαχιστοποιημένο JSONL |
+| `/projects/convota/config/config.local.php` | `root:www-data` | `0640` (`-rw-r-----`) | Εκτός Git, αναγνώσιμο μόνο από root/PHP-FPM |
+
+**Τελικές κεφαλίδες ασφαλείας & σημαίες cookie (χωρίς τιμές cookies):**
+
+- **`https://arch.ece.uowm.gr/convota/login` (`HTTP 200`, `text/html`):**
+  - `X-Frame-Options: DENY` (μονή)
+  - `X-Content-Type-Options: nosniff` (μονή)
+  - `X-XSS-Protection: 0` (μονή)
+  - `Referrer-Policy: strict-origin-when-cross-origin` (μονή)
+  - `Permissions-Policy: geolocation=(), camera=(), microphone=(), payment=()` (μονή)
+  - `Content-Security-Policy: default-src 'self'; script-src 'self' 'nonce-...' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none';` (μονή)
+  - `Cache-Control: no-store, no-cache, must-revalidate`
+  - `Strict-Transport-Security: max-age=31536000; includeSubDomains; preload` (**διπλή** — PHP + frontend proxy)
+  - `Set-Cookie: CONVOTA_SESSID=<REDACTED>; path=/; secure; HttpOnly; SameSite=Strict`
+- **`https://arch.ece.uowm.gr/convota/api/me` (`HTTP 401`, `application/json`):** ίδιες κεφαλίδες ασφαλείας και cookie flags.
+- **`https://arch.ece.uowm.gr/convota/docs/API_M2M.md` (`HTTP 200`, `text/markdown`):** ίδιες κεφαλίδες ασφαλείας (stateless, χωρίς `Set-Cookie`).
+- **Τοπικό backend `http://10.100.8.102/convota/` (χωρίς `X-Forwarded-Prefix`):** `/login` → `200`, `/api/me` → `200 text/html` (αναμενόμενο μόνο πίσω από prefix proxy), `/docs/API_M2M.md` → `404`. Επιστρέφει `X-Frame-Options: SAMEORIGIN` / `X-XSS-Protection: 1; mode=block` από global nginx defaults.
+
+**Δείγμα νέας γραμμής `mail.log` (από 2026-12-20 13:17 UTC):**
+```json
+{"timestamp":"2026-12-20 13:17:41","correlation_id":"108f2525ab8fa6d3","event_type":"vote_cast_alert","status":"SUCCESS","driver":"log","recipient":"convota@email.vlsi.gr","reason":null}
+```
+
+### 5. A06.1 — Πίνακας Πολιτικής Μυστικότητας 6 Περιπτώσεων (προς έγκριση υπευθύνου)
+
+| # | Είδος ψηφοφορίας | Τρόπος ψήφου | Ποιος ενημερώνεται με email | Αναφέρεται η επιλογή στο email; | Τι αποθηκεύεται στη βάση | Τι αποθηκεύεται στο `mail.log` (v1.8.1) |
+|---|---|---|---|---|---|---|
+| 1 | Ονομαστική | Άμεση | Ενεργά μέλη του φορέα (`vote_cast_alert`) | Όχι | `vote_participation` + `open_ballots` (με φορέα & επιλογή) | Μόνο JSONL μεταδεδομένα (`correlation_id`, `status`, `event_type`) |
+| 2 | Ονομαστική | Εσωτερικός εκπρόσωπος (μέλος) | Μέλη εκπροσώπου (`vote_cast_alert`) + μέλη εξουσιοδοτούντος (`proxy_vote_cast_alert`) | **Ναι** στον εξουσιοδοτούντα | `vote_participation` (και οι 2 φορείς) + `open_ballots` ανά φορέα | Μόνο JSONL μεταδεδομένα (χωρίς επιλογή/σώμα) |
+| 3 | Ονομαστική | Εξωτερικός εκπρόσωπος (email) | Μέλη εξουσιοδοτούντος (`proxy_vote_cast_alert`) | **Ναι** στον εξουσιοδοτούντα | `vote_participation` (`via_proxy=1`) + `open_ballots` | Μόνο JSONL μεταδεδομένα (χωρίς επιλογή/σώμα) |
+| 4 | Μυστική | Άμεση | Ενεργά μέλη του φορέα (`vote_cast_alert`) | Όχι | `vote_participation` + `anonymous_ballots` (μηδέν FK σε χρήστη/φορέα) | Μόνο JSONL μεταδεδομένα |
+| 5 | Μυστική | Εσωτερικός εκπρόσωπος (μέλος) | Μέλη εκπροσώπου (`vote_cast_alert`) + μέλη εξουσιοδοτούντος (`proxy_vote_cast_alert`) | **Ναι** στον εξουσιοδοτούντα (ισχύουσα απαίτηση `AGENTS.md:76`) | `vote_participation` + 1 συνδυαστικό `anonymous_ballots` (μηδέν FK) | Μόνο JSONL μεταδεδομένα (χωρίς επιλογή/σώμα) |
+| 6 | Μυστική | Εξωτερικός εκπρόσωπος (email) | Μέλη εξουσιοδοτούντος (`proxy_vote_cast_alert`) | **Ναι** στον εξουσιοδοτούντα (ισχύουσα απαίτηση `AGENTS.md:76`) | `vote_participation` (`via_proxy=1`) + `anonymous_ballots` (μηδέν FK) | Μόνο JSONL μεταδεδομένα (χωρίς επιλογή/σώμα) |
+
+*Σημείωση:* Η παράδοση όλων των μη-admin emails εξακολουθεί να αναδρομολογείται αυστηρά στο `convota@email.vlsi.gr` (δοκιμαστικό γραμματοκιβώτιο).
+
+### 6. A04.1 — Πίνακας Κύκλου Ζωής Διαπιστευτηρίων (μόνο ονόματα & καταστάσεις)
+
+| Διαπιστευτήριο | Αποθήκευση / Αλγόριθμος | Διάρκεια | Ανάκληση / Περιστροφή |
+|---|---|---|---|
+| `CONVOTA_SESSID` | Server PHP session (`secure; HttpOnly; SameSite=Strict`) | 2h lifetime / 30m idle | Ανανεώνεται στο login, καταστρέφεται στο `/logout` και σε idle timeout |
+| `CONVOTA_REMEMBER` | Split-token `selector:validator` · `remember_tokens` (SHA-256 validator) | 30 ημέρες | Περιστρέφεται σε κάθε reuse· διαγράφεται σε `/logout`, tamper ή **password reset** (`v1.8.1`) |
+| `api_tokens` (Bearer `cvt_...`) | SHA-256 hash στη βάση | 30 ημέρες (configurable) | Διαγράφεται σε `POST /api/logout`, λήξη ή **password reset** (`v1.8.1`)· απορρίπτεται αν `is_active = 0` |
+| `proxy_authorizations` token | CSPRNG raw στο email μόνο · SHA-256 hash στη βάση | Διάρκεια συνεδρίασης ή `valid_from..valid_until` | Απενεργοποιείται με ανάκληση (`/proxies/revoke`) |
+| `users.reset_token` | CSPRNG 64-hex | 24 ώρες (ή 72h setup) | Μηδενίζεται με τη χρήση (`NULL`) |
+| `organizations.common_hash` | SQLite (optional, toggle `hash_auth_enabled`) | Έως περιστροφή | Περιστροφή από admin / απενεργοποίηση toggle |
+| `CONVOTA_APP_KEY` | `.secrets.env` (600) → `config/config.local.php` (640 `root:www-data`) | Διαρκές (HMAC CSV preview) | Χειροκίνητη περιστροφή & συγχρονισμός |
+
+### 7. Υπολειπόμενες Εκκρεμότητες / Αποφάσεις Διαχειριστή (για Επανέλεγχο Auditor)
+
+1. **A06.1 (Απόφαση πολιτικής):** Επίσημη έγκριση από τον υπεύθυνο συνέλευσης του πίνακα §5 (ιδίως περιπτώσεις 5–6: αν η ενημέρωση επιλογής σε μυστική ψήφο με εξουσιοδότηση παραμένει υποχρεωτική ή αν πρέπει να αφαιρεθεί).
+2. **A09.1 (Παλαιό περιεχόμενο `mail.log`):** Οι γραμμές του `/projects/convota/data/mail.log` που γράφτηκαν **πριν** τις `2026-12-20 13:17 UTC` ενδέχεται να περιέχουν δοκιμαστικά σώματα email. Συνιστάται περιστροφή/εκκαθάριση πριν από παραγωγική χρήση με πραγματικά δεδομένα.
+3. **A09.1 (Λειτουργική παρακολούθηση):** Ορισμός υπευθύνου, πολιτικής διατήρησης/περιστροφής (π.χ. `logrotate`) και συνθετικής δοκιμής παραλαβής ειδοποίησης για συμβάντα `email_failed`.
+4. **A02.2 (Frontend proxy):** Αφαίρεση της διπλής κεφαλίδας `Strict-Transport-Security` στο frontend proxy `arch.ece.uowm.gr` (απαιτεί SSH στο frontend host).
+5. **A07.1 / HIGH-4 (Admin credential):** Επιβεβαίωση περιστροφής του παραγωγικού κωδικού διαχειριστή πριν από τη χρήση με πραγματικά δεδομένα.
+6. **Απομόνωση παλαιότερων test suites:** Τα `tests/test_phase2.php`, `tests/test_phase3.php` και `tests/test_security_fixes.php` χρησιμοποιούν ακόμη το default `data/mail.log` (γράφοντας πλέον ελαχιστοποιημένες JSONL γραμμές). Μπορούν να μεταφερθούν σε temp `log_file` σε επόμενη συντήρηση.
+7. **Ιστορικό `835898c`:** Το αρχικό κείμενο εκείνης της αναφοράς δεν υπάρχει στο Git history — τα 2 επιπλέον ιστορικά στοιχεία εκτός `test_security_fixes.php` παραμένουν `UNVERIFIED`.
 
 ---
 

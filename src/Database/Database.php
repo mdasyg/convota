@@ -27,6 +27,7 @@ class Database
             }
         }
 
+        $isNewDb = !file_exists($dbPath);
         $dsn = "sqlite:{$dbPath}";
         try {
             $this->pdo = new PDO($dsn, null, null, [
@@ -35,11 +36,23 @@ class Database
                 PDO::ATTR_EMULATE_PREPARES => false,
             ]);
 
+            if ($isNewDb && file_exists($dbPath)) {
+                @chmod($dbPath, 0660);
+            }
+
             // Enforce SQLite WAL mode and foreign key constraints
             $this->pdo->exec("PRAGMA journal_mode = WAL;");
             $this->pdo->exec("PRAGMA foreign_keys = ON;");
             $this->pdo->exec("PRAGMA busy_timeout = {$busyTimeout};");
             $this->pdo->exec("PRAGMA synchronous = NORMAL;");
+
+            if ($isNewDb) {
+                foreach (["{$dbPath}-wal", "{$dbPath}-shm"] as $sidecar) {
+                    if (file_exists($sidecar)) {
+                        @chmod($sidecar, 0660);
+                    }
+                }
+            }
         } catch (PDOException $e) {
             throw new RuntimeException("Database connection error: " . $e->getMessage(), (int)$e->getCode(), $e);
         }

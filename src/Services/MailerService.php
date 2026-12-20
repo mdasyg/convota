@@ -10,6 +10,8 @@ class MailerService
 {
     private array $config;
     private ?AuditService $audit = null;
+    private bool $captureInMemory = false;
+    private array $capturedMessages = [];
 
     public function __construct(?array $config = null, ?AuditService $audit = null)
     {
@@ -26,6 +28,41 @@ class MailerService
     public function setAudit(AuditService $audit): void
     {
         $this->audit = $audit;
+    }
+
+    /**
+     * Enable or disable in-memory capture of composed messages (for automated tests only).
+     * Never writes bodies or choices to disk logs.
+     */
+    public function enableCapture(bool $enabled = true): void
+    {
+        $this->captureInMemory = $enabled;
+    }
+
+    public function getCapturedMessages(): array
+    {
+        return $this->capturedMessages;
+    }
+
+    public function clearCapturedMessages(): void
+    {
+        $this->capturedMessages = [];
+    }
+
+    /**
+     * Redact sensitive tokens, hashes, keys or passwords from short diagnostic strings.
+     */
+    public static function redactSecrets(?string $text): ?string
+    {
+        if ($text === null || $text === '') {
+            return $text;
+        }
+        $clean = preg_replace('/(token=)([a-zA-Z0-9_\-]+)/i', '$1[REDACTED]', $text);
+        $clean = preg_replace('/(hash=)([a-zA-Z0-9_\-]+)/i', '$1[REDACTED]', (string)$clean);
+        $clean = preg_replace('/(key=)([a-zA-Z0-9_\-]+)/i', '$1[REDACTED]', (string)$clean);
+        $clean = preg_replace('/(password=)([^\s&]+)/i', '$1[REDACTED]', (string)$clean);
+        $clean = preg_replace('/(cvt_[a-f0-9]{16,})/i', '[REDACTED_TOKEN]', (string)$clean);
+        return $clean;
     }
 
     /**
@@ -107,29 +144,42 @@ class MailerService
                 }
             }
 
-            // Always record in data/mail.log for traceability and debugging
+            // Always record minimal structured operational metadata in data/mail.log
+            // (NO email body, NO vote choice, NO subject free-text, NO tokens/credentials — OWASP A09.1)
             $dir = dirname($logFile);
             if (!is_dir($dir)) {
                 @mkdir($dir, 0750, true);
             }
 
-            // Security hardening: redact secrets (tokens, auth hashes, passwords) before writing to log
-            $sanitizedBody = preg_replace('/(token=)([a-zA-Z0-9_\-]+)/i', '$1[REDACTED]', $bodyText);
-            $sanitizedBody = preg_replace('/(hash=)([a-zA-Z0-9_\-]+)/i', '$1[REDACTED]', $sanitizedBody);
-            $sanitizedBody = preg_replace('/(key=)([a-zA-Z0-9_\-]+)/i', '$1[REDACTED]', $sanitizedBody);
-
+            $correlationId = bin2hex(random_bytes(8));
+            $safeReason = $failReason !== null ? self::redactSecrets(mb_substr($failReason, 0, 240, 'UTF-8')) : null;
             $statusLabel = $sent ? 'SUCCESS' : 'FAILED';
-            $logEntry = sprintf(
-                "[%s] STATUS: %s (driver: %s%s) | TO: %s | SUBJECT: %s\n%s\n%s\n\n",
-                gmdate('Y-m-d H:i:s'),
-                $statusLabel,
-                $driver,
-                $failReason ? " | REASON: {$failReason}" : "",
-                $recipient,
-                $subject,
-                str_repeat('-', 40),
-                $sanitizedBody
-            );
+            $timestamp = gmdate('Y-m-d H:i:s');
+
+            if ($this->captureInMemory) {
+                $this->capturedMessages[] = [
+                    'timestamp' => $timestamp,
+                    'correlation_id' => $correlationId,
+                    'event_type' => $eventType,
+                    'status' => $statusLabel,
+                    'driver' => $driver,
+                    'recipient' => $recipient,
+                    'subject' => $subject,
+                    'body' => $bodyText,
+                    'reason' => $safeReason,
+                ];
+            }
+
+            $logPayload = [
+                'timestamp' => $timestamp,
+                'correlation_id' => $correlationId,
+                'event_type' => $eventType,
+                'status' => $statusLabel,
+                'driver' => $driver,
+                'recipient' => filter_var($recipient, FILTER_VALIDATE_EMAIL) ? $recipient : '[INVALID_ADDRESS]',
+                'reason' => $safeReason,
+            ];
+            $logEntry = json_encode($logPayload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n";
             @file_put_contents($logFile, $logEntry, FILE_APPEND | LOCK_EX);
             @chmod($logFile, 0600);
 
@@ -137,16 +187,16 @@ class MailerService
                 $overallSuccess = false;
             }
 
-            // Cryptographic audit log for email events (recording SUCCESS or FAILED with reason)
+            // Cryptographic audit log for email events (minimized metadata only, no body/subject free-text)
             if ($this->audit !== null) {
                 $action = $sent ? 'email_sent' : 'email_failed';
                 $this->audit->log($action, $actorUserId, $orgId, [
-                    'status' => $sent ? 'SUCCESS' : 'FAILED',
+                    'status' => $statusLabel,
                     'event_type' => $eventType,
-                    'recipient' => $recipient,
-                    'subject' => $subject,
+                    'correlation_id' => $correlationId,
+                    'recipient' => filter_var($recipient, FILTER_VALIDATE_EMAIL) ? $recipient : '[INVALID_ADDRESS]',
                     'driver' => $driver,
-                    'reason' => $failReason
+                    'reason' => $safeReason
                 ]);
             }
         }

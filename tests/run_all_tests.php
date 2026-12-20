@@ -19,7 +19,8 @@ $testFiles = [
     'Phase 6 (Nginx Subpath & URL Helper Routing)' => __DIR__ . '/test_nginx_routing.php',
     'Phase 7 (Security Audit & OWASP Top 10 Hardening)' => __DIR__ . '/test_security_fixes.php',
     'Phase 8 (Proxy Authorizations, Weight Aggregation & Notifications)' => __DIR__ . '/test_phase8_proxies.php',
-    'Phase 9 (Remember Me, M2M Bearer API Tokens & CLI Init Tool)' => __DIR__ . '/test_phase9_features.php'
+    'Phase 9 (Remember Me, M2M Bearer API Tokens & CLI Init Tool)' => __DIR__ . '/test_phase9_features.php',
+    'Phase 10 (OWASP 2025 Audit Remediation & Controller Checks)' => __DIR__ . '/test_phase10_audit_remediation.php'
 ];
 
 

@@ -66,6 +66,7 @@ try {
         'from_name' => 'Convota Test',
         'log_file' => $testMailLog
     ], $audit);
+    $mailer->enableCapture(true);
 
     $meetingModel = new Meeting($db, $audit);
     $proposalModel = new Proposal($db, $audit, $mailer);
@@ -189,10 +190,23 @@ try {
     $partCount = (int)$db->fetchColumn("SELECT COUNT(*) FROM vote_participation WHERE proposal_id = ?", [$secretPropId]);
     assertProxy("vote_participation locks all 3 represented organizations", $partCount === 3);
 
-    // 9. Grantor email notification contains THAT they voted AND WHAT choice was cast
-    $mailContents = file_get_contents($testMailLog);
-    assertProxy("Grantor received proxy vote email notification", str_contains($mailContents, '[Ψήφος με Εξουσιοδότηση]'));
-    assertProxy("Grantor email explicitly states WHAT option was voted", str_contains($mailContents, "Επιλογή που καταχωρήθηκε: {$sYesText}"));
+    // 9. Grantor email notification (checked in-memory) contains THAT they voted AND WHAT choice was cast,
+    // while persistent mail.log strictly excludes email bodies and choices (OWASP A09.1)
+    $capturedMessages = $mailer->getCapturedMessages();
+    $foundProxyAlert = false;
+    $foundProxyChoice = false;
+    foreach ($capturedMessages as $msg) {
+        if (str_contains((string)$msg['subject'], '[Ψήφος με Εξουσιοδότηση]')) {
+            $foundProxyAlert = true;
+            if (str_contains((string)$msg['body'], "Επιλογή που καταχωρήθηκε: {$sYesText}")) {
+                $foundProxyChoice = true;
+            }
+        }
+    }
+    assertProxy("Grantor received proxy vote email notification (in-memory capture)", $foundProxyAlert);
+    assertProxy("Grantor email explicitly states WHAT option was voted (in-memory capture)", $foundProxyChoice);
+    $mailContents = (string)file_get_contents($testMailLog);
+    assertProxy("Persistent mail.log does NOT store proxy vote choice or body", !str_contains($mailContents, 'Επιλογή που καταχωρήθηκε') && !str_contains($mailContents, '[Ψήφος με Εξουσιοδότηση]') && str_contains($mailContents, '"event_type":"proxy_vote_cast_alert"'));
 
     // 10. Verify OPEN ballot records per-org breakdown summing to 4.0
     $openPropId = $proposalModel->create([
@@ -229,9 +243,9 @@ try {
     ], (int)$admin['id'], 'admin_secretary');
     assertProxy("External email proxy generates raw token and login URL", !empty($pxExt['proxy_token']) && str_contains((string)$pxExt['proxy_login_url'], '/proxy-login?token='));
 
-    // Token must be redacted in mail.log
-    $mailAfterExt = file_get_contents($testMailLog);
-    assertProxy("External proxy token is redacted in mail.log", !str_contains($mailAfterExt, $pxExt['proxy_token']) && str_contains($mailAfterExt, 'token=[REDACTED]'));
+    // Token must NOT appear in persistent mail.log (and no email body stored)
+    $mailAfterExt = (string)file_get_contents($testMailLog);
+    assertProxy("External proxy token and email body are excluded from mail.log", !str_contains($mailAfterExt, $pxExt['proxy_token']) && !str_contains($mailAfterExt, '/proxy-login?token='));
 
     // Authenticate external proxy token
     $authRes = $proxyModel->authenticateByToken($pxExt['proxy_token'], '198.51.100.77');
@@ -253,8 +267,16 @@ try {
     $extVote = $votingService->castExternalProxyVote($extPropId, $pxExt['id'], $eAbstainId, 'ext_nonce_1');
     assertProxy("External email proxy casts vote for UOWM", $extVote['success'] && $extVote['total_weight'] === 1.0);
 
-    $mailFinal = file_get_contents($testMailLog);
-    assertProxy("Grantor notified of external email proxy choice", str_contains($mailFinal, "Επιλογή που καταχωρήθηκε: {$eAbstainText}"));
+    $foundExtChoice = false;
+    foreach ($mailer->getCapturedMessages() as $msg) {
+        if (str_contains((string)$msg['body'], "Επιλογή που καταχωρήθηκε: {$eAbstainText}")) {
+            $foundExtChoice = true;
+            break;
+        }
+    }
+    assertProxy("Grantor notified of external email proxy choice (in-memory capture)", $foundExtChoice);
+    $mailFinal = (string)file_get_contents($testMailLog);
+    assertProxy("Persistent mail.log excludes external proxy choice text", !str_contains($mailFinal, "Επιλογή που καταχωρήθηκε: {$eAbstainText}"));
 
     // Audit chain integrity check
     assertProxy("Audit log SHA-256 chain remains intact", $audit->verifyChain() === true);

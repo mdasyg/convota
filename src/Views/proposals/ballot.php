@@ -105,7 +105,7 @@ $incomingProxies = !empty($effectiveWeight['incoming_proxies']) ? $effectiveWeig
                     <p class="form-text">
                         Πατήστε μία από τις παρακάτω επιλογές και στη συνέχεια «Υποβολή Ψήφου».
                         <?php if ($proposal['is_secret']): ?>
-                            Η ψηφοφορία είναι <strong>μυστική</strong> — η επιλογή σας δεν συνδέεται με το όνομά σας στον πίνακα ψήφων.
+                            Η ψηφοφορία είναι <strong>μυστική</strong> — η επιλογή σας δεν συνδέεται με το όνομά σας στον πίνακα ψήφων<?php if (!empty($incomingProxies) || !empty($isExternalProxy)): ?> (για ψήφους με εξουσιοδότηση, η επιλογή γνωστοποιείται μόνο στον εξουσιοδοτούντα φορέα μέσω email)<?php endif; ?>.
                         <?php else: ?>
                             Η ψηφοφορία είναι <strong>ονομαστική</strong> — η επιλογή σας φαίνεται στα πρακτικά μετά τη λήξη.
                         <?php endif; ?>

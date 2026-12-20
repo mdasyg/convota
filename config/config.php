@@ -8,11 +8,17 @@ declare(strict_types=1);
  * environment variables or the git-ignored config/config.local.php file.
  */
 
+$appVersionFile = __DIR__ . '/../VERSION';
+$appVersion = is_file($appVersionFile) ? trim((string)file_get_contents($appVersionFile)) : '';
+if ($appVersion === '') {
+    $appVersion = '1.8.1';
+}
+
 $config = [
     'app' => [
         'name' => 'Convota',
         'title' => 'Convota — Σύστημα Γενικής Συνέλευσης, Εξουσιοδοτήσεων & Ψηφοφοριών',
-        'version' => '1.7.0',
+        'version' => $appVersion,
         'env' => getenv('APP_ENV') ?: 'production', // 'production', 'development', 'testing'
         'debug' => (bool)(getenv('APP_DEBUG') ?: false),
         'base_url' => getenv('APP_BASE_URL') ?: '',

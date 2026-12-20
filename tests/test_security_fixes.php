@@ -153,7 +153,7 @@ try {
     assertSec("[HIGH-4] Default admin password accurately detected for dashboard warning banner", $hasDefaultAdminPass === true);
 
     // -------------------------------------------------------------
-    // 7. [MED-1] Redaction of Tokens in data/mail.log
+    // 7. [MED-1] Minimization & Redaction of Tokens in data/mail.log
     // -------------------------------------------------------------
     $testMailLog = __DIR__ . '/test_mail_redaction.log';
     if (file_exists($testMailLog)) @unlink($testMailLog);
@@ -171,9 +171,12 @@ try {
         'test_event'
     );
 
-    $logContents = file_get_contents($testMailLog);
-    assertSec("[MED-1] Reset token redacted from mail.log", !str_contains($logContents, 'secret_token_12345') && str_contains($logContents, 'token=[REDACTED]'));
-    assertSec("[MED-1] Common hash redacted from mail.log", !str_contains($logContents, 'secret_org_hash_99999') && str_contains($logContents, 'hash=[REDACTED]'));
+    $logContents = (string)file_get_contents($testMailLog);
+    assertSec("[MED-1] Reset token excluded from mail.log", !str_contains($logContents, 'secret_token_12345'));
+    assertSec("[MED-1] Common hash excluded from mail.log", !str_contains($logContents, 'secret_org_hash_99999'));
+    assertSec("[MED-1] Persistent mail.log writes minimized JSON metadata only (no body)", !str_contains($logContents, 'Here is your reset link') && is_array(json_decode(trim($logContents), true)));
+    $redactedDiag = MailerService::redactSecrets('err token=abc123 hash=def456 key=ghi789 password=pw! cvt_' . str_repeat('a', 32));
+    assertSec("[MED-1] redactSecrets masks token/hash/key/password/cvt_ in diagnostics", !str_contains((string)$redactedDiag, 'abc123') && !str_contains((string)$redactedDiag, 'def456') && !str_contains((string)$redactedDiag, 'pw!') && str_contains((string)$redactedDiag, '[REDACTED_TOKEN]'));
     @unlink($testMailLog);
 
     // -------------------------------------------------------------

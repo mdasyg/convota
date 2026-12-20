@@ -9,6 +9,19 @@ and this project adheres to Semantic Versioning.
 
 ## [Unreleased]
 
+## [1.8.1] - 2026-12-20
+### Security
+- **A02.1 (Data Permissions)**: Enforced least-privilege permissions (`2770` dir, `0660` SQLite/WAL/SHM files, `0600` `mail.log`, zero world access, no `+x` on plain files) in `scripts/init_db.php`, `pull-push.sh` (separating private `data/` from public directories), `src/Database/Database.php`, and live `/projects/convota/data/`. Explicitly preserves `0640 root:www-data` on `config/config.local.php`.
+- **A09.1 (Log Minimization)**: Changed `MailerService` to write only minimized structured JSONL operational metadata (`timestamp`, `correlation_id`, `event_type`, `status`, `driver`, `recipient`, redacted `reason`) to `data/mail.log` (`0600`) and `audit_logs` — excluding email bodies, vote choices, subject free-text, and credentials. Added `enableCapture()` / `getCapturedMessages()` for in-memory test assertions and `MailerService::redactSecrets()` for diagnostic strings.
+- **A07.1 (Credential Revocation)**: `AuthService::resetPasswordWithToken()` now immediately revokes all `remember_tokens` and `api_tokens` for the user upon password reset.
+- **A06.1 (Proxy Secrecy Transparency)**: Clarified in `src/Views/proposals/ballot.php` and `src/Views/proxies/index.php` (plain Greek) that when voting via proxy on a secret ballot, `anonymous_ballots` stays unlinked in the DB while the grantor is notified of the choice via email.
+
+### Fixed
+- **A03.1 (Single Source of Truth Version)**: Added `VERSION` (`1.8.1`) read directly by `config/config.php`, eliminating the `1.7.0` vs `1.8.0` mismatch.
+
+### Added
+- **Phase 10 Test Suite (`tests/test_phase10_audit_remediation.php`)**: Isolated controller-level and edge-case regression suite covering A01.1 (CRIT-1, CRIT-2, `/docs/*`), A02.1, A03.1, A05.1, A07.1, A08.1 (MED-4), A08.2, A09.1, and A10.1. Updated `test_phase4.php`, `test_phase8_proxies.php`, and `test_security_fixes.php` to avoid polluting live `data/mail.log` and use in-memory message capture.
+
 ## [1.8.0] - 2026-12-20
 ### Added
 - **Remember Me (`CONVOTA_REMEMBER`)**: Split-token selector/validator cookie (30 days, SHA-256 hashed in `remember_tokens`, rotated on reuse, deleted from DB + cookie expired on `/logout`). Migration `003_remember_and_api_tokens`.

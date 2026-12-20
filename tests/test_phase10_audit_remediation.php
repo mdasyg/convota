@@ -1,0 +1,460 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * Convota Phase 10 Test Suite — OWASP 2025 Audit Remediation Regression Checks
+ * Covers: A01.1 (CRIT-1, CRIT-2, /docs/*), A02.1, A03.1, A05.1, A07.1, A08.1 (MED-4),
+ * A08.2, A09.1, and A10.1 in complete isolation (zero live DB / mail.log pollution).
+ */
+
+require_once __DIR__ . '/../src/Autoload.php';
+
+use Convota\App;
+use Convota\Auth\AuthService;
+use Convota\Controllers\AuditController;
+use Convota\Controllers\CsvController;
+use Convota\Controllers\VoteController;
+use Convota\Database\Database;
+use Convota\Database\Migrations;
+use Convota\Database\Seeder;
+use Convota\Models\Meeting;
+use Convota\Models\Proposal;
+use Convota\Models\ProxyAuthorization;
+use Convota\Services\AuditService;
+use Convota\Services\CsvService;
+use Convota\Services\MailerService;
+use Convota\Services\VotingService;
+
+/**
+ * Lightweight App subclass for isolated controller-level tests.
+ * Captures rendered views and HTTP error codes without emitting headers or terminating.
+ */
+class TestAuditApp extends App
+{
+    public ?int $lastErrorCode = null;
+    public ?string $lastErrorMessage = null;
+    public ?string $lastView = null;
+    public array $lastViewData = [];
+    private Database $testDb;
+    private AuditService $testAudit;
+    private MailerService $testMailer;
+    private AuthService $testAuth;
+    private array $testConfig;
+
+    public function __construct(Database $db, AuditService $audit, MailerService $mailer, AuthService $auth, array $config)
+    {
+        $this->testDb = $db;
+        $this->testAudit = $audit;
+        $this->testMailer = $mailer;
+        $this->testAuth = $auth;
+        $this->testConfig = $config;
+    }
+
+    public function getDb(): Database { return $this->testDb; }
+    public function getAudit(): AuditService { return $this->testAudit; }
+    public function getMailer(): MailerService { return $this->testMailer; }
+    public function getAuth(): AuthService { return $this->testAuth; }
+    public function getConfig(): array { return $this->testConfig; }
+
+    public function render(string $view, array $data = [], ?string $layout = 'layout'): void
+    {
+        $this->lastView = $view;
+        $this->lastViewData = $data;
+    }
+
+    public function renderError(int $code, string $message): void
+    {
+        $this->lastErrorCode = $code;
+        $this->lastErrorMessage = $message;
+    }
+
+    public function setFlash(string $type, string $message): void
+    {
+        $_SESSION['flash'][$type] = $message;
+    }
+
+    public function resetCapture(): void
+    {
+        $this->lastErrorCode = null;
+        $this->lastErrorMessage = null;
+        $this->lastView = null;
+        $this->lastViewData = [];
+    }
+}
+
+$tmpDir = sys_get_temp_dir() . '/convota_p10_' . bin2hex(random_bytes(4));
+mkdir($tmpDir, 0700, true);
+$testDbPath = $tmpDir . '/test_p10.sqlite';
+$initDbDir = $tmpDir . '/init_data';
+$initDbPath = $initDbDir . '/convota.sqlite';
+$testMailLog = $tmpDir . '/mail.log';
+
+echo "=== CONVOTA TEST SUITE: PHASE 10 (OWASP AUDIT REMEDIATION) ===\n";
+
+$passed = 0;
+$failed = 0;
+
+function assertP10(string $desc, bool $condition): void {
+    global $passed, $failed;
+    if ($condition) {
+        echo " [PASS] {$desc}\n";
+        $passed++;
+    } else {
+        echo " [FAIL] {$desc}\n";
+        $failed++;
+    }
+}
+
+try {
+    if (session_status() !== PHP_SESSION_ACTIVE) {
+        @session_save_path($tmpDir);
+        @session_start();
+    }
+
+    $testAppKey = bin2hex(random_bytes(32));
+    $testAdminPass = 'AuditTest_' . bin2hex(random_bytes(6));
+    putenv("CONVOTA_ADMIN_PASSWORD={$testAdminPass}");
+
+    $db = new Database($testDbPath);
+    Database::setInstance($db);
+    (new Migrations($db))->run();
+    (new Seeder($db))->seed();
+
+    $audit = new AuditService($db);
+    $mailer = new MailerService([
+        'driver' => 'log',
+        'from_address' => 'no-reply@email.vlsi.gr',
+        'from_name' => 'Convota Audit Test',
+        'log_file' => $testMailLog,
+    ], $audit);
+    $mailer->enableCapture(true);
+
+    $auth = new AuthService($db, $audit);
+    $testConfig = [
+        'app' => [
+            'name' => 'Convota',
+            'version' => trim((string)file_get_contents(__DIR__ . '/../VERSION')),
+            'env' => 'testing',
+            'debug' => false,
+            'base_url' => '',
+            'app_key' => $testAppKey,
+        ],
+        'security' => ['session_name' => 'CONVOTA_SESSID', 'session_idle_timeout' => 1800],
+        'mail' => ['driver' => 'log', 'log_file' => $testMailLog],
+    ];
+    $app = new TestAuditApp($db, $audit, $mailer, $auth, $testConfig);
+
+    $uowm = $db->fetch("SELECT * FROM organizations WHERE short_name = 'UOWM'");
+    $eorn = $db->fetch("SELECT * FROM organizations WHERE short_name = 'EORN'");
+    $isc  = $db->fetch("SELECT * FROM organizations WHERE short_name = 'ISC'");
+    $uowmUser = $db->fetch("SELECT * FROM users WHERE organization_id = ? AND is_primary = 1", [$uowm['id']]);
+    $eornUser = $db->fetch("SELECT * FROM users WHERE organization_id = ? AND is_primary = 1", [$eorn['id']]);
+    $iscUser  = $db->fetch("SELECT * FROM users WHERE organization_id = ? AND is_primary = 1", [$isc['id']]);
+    $admin    = $db->fetch("SELECT * FROM users WHERE system_role = 'admin'");
+
+    // ---------------------------------------------------------
+    // 1. [A01.1 / CRIT-2] Real Controller Role Checks
+    // ---------------------------------------------------------
+    $auditCtrl = new AuditController($app);
+    $csvCtrl = new CsvController($app);
+
+    foreach (['member', 'president'] as $nonAdminRole) {
+        $_SESSION['convota_user'] = [
+            'id' => (int)$eornUser['id'],
+            'organization_id' => (int)$eorn['id'],
+            'system_role' => $nonAdminRole,
+            'name' => 'Test User',
+        ];
+        $_SESSION['convota_last_activity'] = time();
+
+        $app->resetCapture();
+        $auditCtrl->index();
+        assertP10("[A01.1] AuditController::index denies {$nonAdminRole} with 403", $app->lastErrorCode === 403 && $app->lastView === null);
+
+        $app->resetCapture();
+        $csvCtrl->exportMembers();
+        assertP10("[A01.1/CRIT-2] CsvController::exportMembers denies {$nonAdminRole} with 403", $app->lastErrorCode === 403);
+
+        $app->resetCapture();
+        $csvCtrl->exportOrganizations();
+        assertP10("[A01.1/CRIT-2] CsvController::exportOrganizations denies {$nonAdminRole} with 403", $app->lastErrorCode === 403);
+    }
+
+    $_SESSION['convota_user'] = [
+        'id' => (int)$admin['id'],
+        'organization_id' => null,
+        'system_role' => 'admin',
+        'name' => 'System Administrator',
+    ];
+    $app->resetCapture();
+    $auditCtrl->index();
+    assertP10("[A01.1] AuditController::index allows admin and verifies chain", $app->lastErrorCode === null && $app->lastView === 'audit/index' && ($app->lastViewData['isChainIntact'] ?? false) === true);
+
+    // ---------------------------------------------------------
+    // 2. [A01.1 / CRIT-1] Real VoteController Ignores Spoofed org_id/user_id
+    // ---------------------------------------------------------
+    $meetingModel = new Meeting($db, $audit);
+    $proposalModel = new Proposal($db, $audit, $mailer);
+    $meetingId = $meetingModel->create([
+        'title' => "Συνέλευση «Δοκιμή» '26 <script>alert(1)</script>",
+        'scheduled_at' => '2026-07-10 10:00:00',
+        'require_quorum' => 0,
+    ], (int)$admin['id']);
+    $meetingModel->updateStatus($meetingId, 'in_session', (int)$admin['id']);
+
+    $propCrit1 = $proposalModel->create([
+        'meeting_id' => $meetingId,
+        'title' => "Πρόταση «Έλεγχος» 'Α' & \"Β\" <tag>",
+        'voting_type' => 'yes_no_abstain',
+        'is_secret' => 0,
+        'timing_mode' => 'manual',
+    ], [], (int)$admin['id']);
+    $proposalModel->updateStatus($propCrit1, 'open', (int)$admin['id']);
+    $optsCrit1 = $proposalModel->getOptions($propCrit1);
+
+    $_SESSION['convota_user'] = [
+        'id' => (int)$eornUser['id'],
+        'organization_id' => (int)$eorn['id'],
+        'system_role' => 'member',
+        'name' => $eornUser['name'] . ' ' . $eornUser['surname'],
+    ];
+    $_POST = [
+        'proposal_id' => (string)$propCrit1,
+        'option_id' => (string)$optsCrit1[0]['id'],
+        'idempotency_key' => 'crit1_ctrl_nonce',
+        // Attempted spoof targeting UOWM
+        'organization_id' => (string)$uowm['id'],
+        'user_id' => (string)$uowmUser['id'],
+    ];
+    $app->resetCapture();
+    $voteCtrl = new VoteController($app);
+    $voteCtrl->castVote();
+    $eornVoted = (int)$db->fetchColumn("SELECT COUNT(*) FROM vote_participation WHERE proposal_id = ? AND organization_id = ?", [$propCrit1, $eorn['id']]);
+    $uowmVoted = (int)$db->fetchColumn("SELECT COUNT(*) FROM vote_participation WHERE proposal_id = ? AND organization_id = ?", [$propCrit1, $uowm['id']]);
+    assertP10("[A01.1/CRIT-1] VoteController::castVote ignores spoofed org_id/user_id", $app->lastView === 'proposals/vote_confirmation' && $eornVoted === 1 && $uowmVoted === 0);
+
+    // ---------------------------------------------------------
+    // 3. [A01.1] Public /docs/* Traversal & Extension Guard
+    // ---------------------------------------------------------
+    $app->resetCapture();
+    $serveRef = new ReflectionMethod(App::class, 'servePublicDoc');
+    $serveRef->setAccessible(true);
+    $serveRef->invoke($app, '../config/config.php');
+    assertP10("[A01.1] servePublicDoc blocks ../ path traversal", $app->lastErrorCode === 404);
+    $app->resetCapture();
+    $serveRef->invoke($app, "API_M2M.md\0.php");
+    assertP10("[A01.1] servePublicDoc blocks null-byte paths", $app->lastErrorCode === 404);
+
+    // ---------------------------------------------------------
+    // 4. [A02.1] Fresh CLI init_db.php Least-Privilege Modes
+    // ---------------------------------------------------------
+    $cmd = sprintf(
+        'php %s --confirm --db=%s --admin-email=%s --admin-password=%s',
+        escapeshellarg(__DIR__ . '/../scripts/init_db.php'),
+        escapeshellarg($initDbPath),
+        escapeshellarg('adminconvota@email.vlsi.gr'),
+        escapeshellarg('InitPass2026!')
+    );
+    exec($cmd, $initOut, $initRc);
+    clearstatcache(true, $initDbPath);
+    clearstatcache(true, $initDbDir);
+    $dbMode = file_exists($initDbPath) ? (fileperms($initDbPath) & 0777) : -1;
+    $dirMode = is_dir($initDbDir) ? (fileperms($initDbDir) & 0777) : -1;
+    assertP10("[A02.1] init_db.php sets DB mode 0660 (no world/exec bits)", $initRc === 0 && $dbMode === 0660);
+    assertP10("[A02.1] init_db.php creates data dir with no world access", ($dirMode & 0007) === 0);
+
+    // ---------------------------------------------------------
+    // 5. [A03.1] Single Source of Truth Version Check
+    // ---------------------------------------------------------
+    $versionFileVal = trim((string)file_get_contents(__DIR__ . '/../VERSION'));
+    $loadedConfig = require __DIR__ . '/../config/config.php';
+    $changelogText = (string)file_get_contents(__DIR__ . '/../CHANGELOG.md');
+    assertP10("[A03.1] config/config.php reads exact VERSION ({$versionFileVal})", ($loadedConfig['app']['version'] ?? '') === $versionFileVal && $versionFileVal !== '');
+    assertP10("[A03.1] CHANGELOG.md includes release [{$versionFileVal}]", str_contains($changelogText, "## [{$versionFileVal}]"));
+
+    // ---------------------------------------------------------
+    // 6. [A05.1] Greek Special Chars Round-Trip & Stable CSV Columns
+    // ---------------------------------------------------------
+    $storedTitle = (string)$db->fetchColumn("SELECT title FROM proposals WHERE id = ?", [$propCrit1]);
+    assertP10("[A05.1] Greek quotes/apostrophes/angle brackets stored verbatim via PDO", $storedTitle === "Πρόταση «Έλεγχος» 'Α' & \"Β\" <tag>");
+    $csvSvc = new CsvService($db, $audit, $mailer);
+    $orgCsv = $csvSvc->exportOrganizationsCsv();
+    $csvLines = array_filter(explode("\n", trim($orgCsv)));
+    $colCounts = array_unique(array_map(static fn($line) => count(str_getcsv($line)), $csvLines));
+    assertP10("[A05.1] Exported organization CSV has uniform column count", count($colCounts) === 1);
+
+    // ---------------------------------------------------------
+    // 7. [A07.1] Password Reset & Deactivation Revoke Persistent Credentials
+    // ---------------------------------------------------------
+    $uniqueResetEmail = 'eorn.reset.p10@email.vlsi.gr';
+    $db->execute("UPDATE users SET email = ? WHERE id = ?", [$uniqueResetEmail, $eornUser['id']]);
+    $testMemPass = 'MemOldPass2026!';
+    $db->execute("UPDATE users SET password_hash = ? WHERE id = ?", [AuthService::hashPassword($testMemPass), $eornUser['id']]);
+    $auth->login($uniqueResetEmail, $testMemPass, '127.0.0.1', 'P10', true);
+    $db->execute("INSERT INTO remember_tokens (user_id, selector, token_hash, expires_at) VALUES (?, ?, ?, ?)", [
+        (int)$eornUser['id'], str_repeat('b', 24), hash('sha256', str_repeat('d', 64)), time() + 3600
+    ]);
+    $eornBearer = $auth->createApiToken((int)$eornUser['id'], 'p10-device');
+    $resetTok = $auth->generateResetToken($uniqueResetEmail);
+    assertP10("[A07.1] Reset token issued for active member", $resetTok !== null);
+    $auth->resetPasswordWithToken((string)$resetTok, 'MemNewPass2026!');
+    $remAfterReset = (int)$db->fetchColumn("SELECT COUNT(*) FROM remember_tokens WHERE user_id = ?", [$eornUser['id']]);
+    assertP10("[A07.1] Password reset revokes Remember Me and Bearer API tokens", $remAfterReset === 0 && $auth->authenticateApiToken($eornBearer) === null);
+    $db->execute("UPDATE users SET email = ? WHERE id = ?", [$eornUser['email'], $eornUser['id']]);
+
+    // Deactivation check
+    $iscBearer = $auth->createApiToken((int)$iscUser['id'], 'isc-device');
+    $db->execute("INSERT INTO remember_tokens (user_id, selector, token_hash, expires_at) VALUES (?, ?, ?, ?)", [
+        (int)$iscUser['id'], str_repeat('e', 24), hash('sha256', str_repeat('f', 64)), time() + 3600
+    ]);
+    $_COOKIE[AuthService::REMEMBER_COOKIE] = str_repeat('e', 24) . ':' . str_repeat('f', 64);
+    $db->execute("UPDATE users SET is_active = 0 WHERE id = ?", [$iscUser['id']]);
+    assertP10("[A07.1] Deactivated member rejected by Bearer API and Remember Me", $auth->authenticateApiToken($iscBearer) === null && $auth->restoreFromRememberCookie() === false);
+    $db->execute("UPDATE users SET is_active = 1 WHERE id = ?", [$iscUser['id']]);
+
+    // ---------------------------------------------------------
+    // 8. [A08.1 / MED-4] Real CsvController::commit HMAC Enforcement
+    // ---------------------------------------------------------
+    $_SESSION['convota_user'] = [
+        'id' => (int)$admin['id'],
+        'organization_id' => null,
+        'system_role' => 'admin',
+        'name' => 'System Administrator',
+    ];
+    $sampleCsv = "A/a,name,surname,email,organization,telephone,weight\n"
+               . "1,Maria,AuditTest,convota@email.vlsi.gr,Audit Org P10,+30 24610 00001,1\n";
+    $preview = $csvSvc->previewImport($sampleCsv);
+    $validJson = json_encode($preview['rows']);
+    $validHmac = hash_hmac('sha256', $validJson, $testAppKey);
+
+    $tamperedRows = $preview['rows'];
+    $tamperedRows[0]['weight'] = 999.0;
+    $_POST = [
+        'rows_json' => json_encode($tamperedRows),
+        'rows_hash' => $validHmac,
+        'update_emails' => [],
+    ];
+    $app->resetCapture();
+    $csvCtrl->commit();
+    $insertedTampered = (int)$db->fetchColumn("SELECT COUNT(*) FROM organizations WHERE name = 'Audit Org P10'");
+    assertP10("[A08.1/MED-4] CsvController::commit rejects tampered payload with 403 and 0 DB writes", $app->lastErrorCode === 403 && $insertedTampered === 0);
+
+    // Confirm valid cancel (no commit) leaves 0 rows, and valid commit inserts 1 org/member
+    $countBefore = (int)$db->fetchColumn("SELECT COUNT(*) FROM organizations WHERE name = 'Audit Org P10'");
+    $commitRes = $csvSvc->commitImport($preview['rows'], [], (int)$admin['id'], '127.0.0.1', 'P10');
+    $countAfter = (int)$db->fetchColumn("SELECT COUNT(*) FROM organizations WHERE name = 'Audit Org P10'");
+    assertP10("[A08.1] Valid preview rows commit cleanly (0 -> 1 org)", $countBefore === 0 && $countAfter === 1 && $commitRes['created_members'] === 1);
+
+    // ---------------------------------------------------------
+    // 9. [A08.2] Idempotent Repeated Multi-Proxy Secret Vote
+    // ---------------------------------------------------------
+    $proxyModel = new ProxyAuthorization($db, $audit, $mailer);
+    $proxyModel->create([
+        'grantor_organization_id' => (int)$uowm['id'],
+        'proxy_type' => 'member',
+        'proxy_user_id' => (int)$eornUser['id'],
+        'scope_type' => 'meeting',
+        'meeting_id' => $meetingId,
+    ], (int)$uowmUser['id'], 'member_self');
+    $proxyModel->create([
+        'grantor_organization_id' => (int)$isc['id'],
+        'proxy_type' => 'member',
+        'proxy_user_id' => (int)$eornUser['id'],
+        'scope_type' => 'meeting',
+        'meeting_id' => $meetingId,
+    ], (int)$admin['id'], 'admin_secretary');
+
+    $propIdemp = $proposalModel->create([
+        'meeting_id' => $meetingId,
+        'title' => 'Multi-proxy Idempotency Secret Vote',
+        'voting_type' => 'yes_no_abstain',
+        'is_secret' => 1,
+        'timing_mode' => 'manual',
+    ], [], (int)$admin['id']);
+    $proposalModel->updateStatus($propIdemp, 'open', (int)$admin['id']);
+    $optsIdemp = $proposalModel->getOptions($propIdemp);
+
+    $votingSvc = new VotingService($db, $audit, $mailer);
+    $first = $votingSvc->castVote($propIdemp, (int)$eorn['id'], (int)$eornUser['id'], (int)$optsIdemp[0]['id'], 'mp_idem_1');
+    $second = $votingSvc->castVote($propIdemp, (int)$eorn['id'], (int)$eornUser['id'], (int)$optsIdemp[0]['id'], 'mp_idem_1');
+    $vpCnt = (int)$db->fetchColumn("SELECT COUNT(*) FROM vote_participation WHERE proposal_id = ?", [$propIdemp]);
+    $abCnt = (int)$db->fetchColumn("SELECT COUNT(*) FROM anonymous_ballots WHERE proposal_id = ?", [$propIdemp]);
+    $abSum = (float)$db->fetchColumn("SELECT SUM(vote_weight) FROM anonymous_ballots WHERE proposal_id = ?", [$propIdemp]);
+    assertP10("[A08.2] Repeated multi-proxy submit is idempotent (3 part, 1 ballot, weight 4.0)", $first['total_weight'] === 4.0 && ($second['idempotent_replay'] ?? false) === true && $vpCnt === 3 && $abCnt === 1 && $abSum === 4.0);
+
+    // ---------------------------------------------------------
+    // 10. [A09.1] Persistent Mail Log Minimization & 0600 Mode
+    // ---------------------------------------------------------
+    clearstatcache(true, $testMailLog);
+    $mailLogMode = file_exists($testMailLog) ? (fileperms($testMailLog) & 0777) : -1;
+    $mailLogRaw = (string)file_get_contents($testMailLog);
+    $auditEmailRow = $db->fetch("SELECT details FROM audit_logs WHERE action = 'email_sent' ORDER BY id DESC LIMIT 1");
+    $auditEmailDetails = json_decode((string)($auditEmailRow['details'] ?? '{}'), true);
+    assertP10("[A09.1] Persistent mail.log has mode 0600 and no choice/body text", $mailLogMode === 0600 && !str_contains($mailLogRaw, 'Επιλογή που καταχωρήθηκε') && str_contains($mailLogRaw, '"correlation_id"'));
+    assertP10("[A09.1] audit_logs email_sent omits subject free-text and includes correlation_id", is_array($auditEmailDetails) && !isset($auditEmailDetails['subject']) && !empty($auditEmailDetails['correlation_id']));
+
+    // ---------------------------------------------------------
+    // 11. [A10.1] Debug Off, Pre-Commit Rollback & Post-Commit Mail Failure
+    // ---------------------------------------------------------
+    $prodDefaultDebug = (bool)(getenv('APP_DEBUG') ?: false);
+    assertP10("[A10.1] Default app debug is false in config/config.php", $prodDefaultDebug === false && ($loadedConfig['app']['debug'] ?? true) === false);
+
+    // Pre-commit failure (invalid option) leaves zero partial rows
+    $propFail = $proposalModel->create([
+        'meeting_id' => $meetingId,
+        'title' => 'Rollback Check Proposal',
+        'voting_type' => 'yes_no_abstain',
+        'is_secret' => 1,
+        'timing_mode' => 'manual',
+    ], [], (int)$admin['id']);
+    $proposalModel->updateStatus($propFail, 'open', (int)$admin['id']);
+    $threwInvalidOpt = false;
+    try {
+        $votingSvc->castVote($propFail, (int)$eorn['id'], (int)$eornUser['id'], 999999, 'bad_opt_nonce');
+    } catch (\Throwable $e) {
+        $threwInvalidOpt = true;
+    }
+    $partialVp = (int)$db->fetchColumn("SELECT COUNT(*) FROM vote_participation WHERE proposal_id = ?", [$propFail]);
+    $partialAb = (int)$db->fetchColumn("SELECT COUNT(*) FROM anonymous_ballots WHERE proposal_id = ?", [$propFail]);
+    assertP10("[A10.1] Failed vote before commit leaves 0 participation/ballot rows", $threwInvalidOpt && $partialVp === 0 && $partialAb === 0);
+
+    // Post-commit mailer failure keeps vote intact & logs email_failed
+    $failingMailer = new MailerService([
+        'driver' => 'log',
+        'from_address' => 'no-reply@email.vlsi.gr',
+        'from_name' => 'Convota Fail Test',
+        'log_file' => $testMailLog,
+    ], $audit);
+    $failSent = $failingMailer->send('not-an-email-address', 'Fail Probe', 'Body with token=supersecret123', 'probe_fail');
+    $failRow = $db->fetch("SELECT details FROM audit_logs WHERE action = 'email_failed' ORDER BY id DESC LIMIT 1");
+    $failDetails = json_decode((string)($failRow['details'] ?? '{}'), true);
+    assertP10("[A10.1] Mailer failure logs email_failed without leaking body/secrets", $failSent === false && ($failDetails['status'] ?? '') === 'FAILED' && !str_contains((string)$failRow['details'], 'supersecret123'));
+
+    // Audit chain intact across all operations
+    assertP10("[A09.1/Chain] SHA-256 audit chain intact after Phase 10 checks", $audit->verifyChain() === true);
+
+} catch (\Throwable $e) {
+    echo "EXCEPTION: " . $e->getMessage() . "\n" . $e->getTraceAsString() . "\n";
+    $failed++;
+} finally {
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        $_SESSION = [];
+        @session_destroy();
+    }
+    foreach (glob($tmpDir . '/init_data/*') ?: [] as $f) {
+        @unlink($f);
+    }
+    @rmdir($initDbDir);
+    foreach (glob($tmpDir . '/*') ?: [] as $f) {
+        @unlink($f);
+    }
+    @rmdir($tmpDir);
+}
+
+echo "\n----------------------------------------\n";
+echo "PHASE 10 SUMMARY: Passed: {$passed}, Failed: {$failed}\n";
+echo "----------------------------------------\n";
+
+if ($failed > 0) {
+    exit(1);
+}
