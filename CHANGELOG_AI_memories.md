@@ -93,3 +93,9 @@ Structured history of sessions, decisions, fixes, and verification results for `
 - **Watchdog/Cron:** Created `scripts/mail_watchdog.sh` (new-bytes `status:FAILED` scan, truncate-safe, iMsg alert) + `config/convota.crontab` (hourly `:17`, ready to symlink to `/etc/cron.d/convota`, includes `logrotate` block).
 - **UI:** Shortened `Διαχειριστής / Γραμματέας` → `Διαχειριστής` & tightened navbar spacing in `app.css`; verified single-row navbar at `1280×800` via remote Playwright (0 overflow/JS/network errors).
 - **Tests:** `run_all_tests.php` **10/10 PASS (252/252, `ZERO_POLLUTION_OK`)**; updated `auditing/Security_Audit_Convota.md`.
+
+## 2026-12-20 18:53 — convota: Logged-in Change Password (/auth/change-password) — Antigravity (Gemini Helium)
+- **Commit:** `c5a9d60` (`main`, pushed to `origin`).
+- Added `AuthService::changePassword()`, `AuthController::changePassword()`, strict personal-user route `/auth/change-password` in `src/App.php`, plain-Greek `src/Views/auth/change_password.php` (3 password show/hide fields, CSRF, `data-prevent-double`), footer link in `layout.php`, and fixed `dashboard/index.php:16` link.
+- Updated `README.md`, `README-GR.md`, `AGENTS.md`, `documentation/MEMBER_GUIDE.md`, and rebuilt both Greek PDFs (`ODIGOS_MELON_EL.pdf`, `ODIGOS_DIACHEIRISTON_EL.pdf`).
+- Verified: `php -l` OK; `run_all_tests.php` **10/10 PASS (253/253, Phase 10: 36/36, `ZERO_POLLUTION_OK`)**; unauthenticated `302 -> /convota/login`; remote Playwright Desktop `1280×820` & Pixel 5 visually inspected (0 overflow/JS/network errors).
