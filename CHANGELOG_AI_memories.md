@@ -117,3 +117,11 @@ Structured history of sessions, decisions, fixes, and verification results for `
 - **Commit:** `57903a0` (`main`, pushed to `origin`).
 - Appended scope addendum to `auditing/Security_Audit_Convota.md` covering `c5a9d60` (`/auth/change-password`), `2a2c01b` (`/lang?set=el|en` + path scrubbing), and `cd589eb` (`App::detectBasePath()` + `X-Forwarded-Prefix`/`SecurityHeaders.php` CORS trust boundaries) marked `PENDING INDEPENDENT REVIEW`.
 - Scrubbed `/projects/convota/` from our own authored lines (5, 293, 327–331, 382, 575); preserved verbatim Codex auditor lines 406 & 463.
+
+## 2026-12-20 19:26 — convota: 3rd Audit Fixes, Wide Login & About Partial — Antigravity (Gemini)
+- **Commit:** `888ee67` (`main`, pushed to `origin`).
+- **A10.1 CLI:** Fixed `['db']['path']` → `['database']['path']` in `scripts/resend_proxy_alert.php`; tested without `--db`.
+- **A09.1 Watchdog v2:** Upgraded `scripts/mail_watchdog.sh` to JSON state (`inode`, `offset`, `anchor_sha256`, `pending_retry`, `last_delivery_error`), handling shrink, same-size replacement, `copytruncate`, truncate+grow, and failing/missing notifier (exit `3`, retry without duplicates).
+- **A07.1 / A01 / A02:** Switched password length checks to `mb_strlen(..., 'UTF-8')`; added `SecurityHeaders::isSameOrigin()` (scheme+host+effective port) used by CORS, `sanitizeRedirectUrl()`, and `/lang`.
+- **UI / DRY:** Wide 2-column `auth-card` (`880px` desktop, compact mobile, zero scroll across desktop/laptop/Pixel 5); extracted single-source `src/Views/partials/about_modal.php` with «Ιδέα, Αρχιτεκτονική και Υλοποίηση» (included by `layout.php` & `auth_layout.php`, updated `README.md`); fixed `.lang-btn` nowrap & `.lang-switcher--auth` margin.
+- **Verification:** `run_all_tests.php` **10/10 suites, 258/258 PASS** (Phase 10: **41/41**); `tools/ui_check.py --ux` **PASS** (6/6 profiles × 3 pages, 0 JS/overflow errors); screenshots + About modal visually verified.
