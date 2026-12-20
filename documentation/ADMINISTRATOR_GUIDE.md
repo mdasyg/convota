@@ -106,6 +106,8 @@ Every organization has a unique 64-character alphanumeric access key. This key a
   * **Rotate & Reinitialize Key:** Revokes the current key and generates a fresh one, immediately emailing the new key to all delegation members.
   * **Enable/Disable Key Authorization:** Allows completely disabling key login, enforcing individual email and password login only.
 
+> **Pre-General Assembly SOP (`HIGH-2`):** Before every General Assembly, rotate shared organization keys (**Rotate Key**) from `/organizations` and send the new links **only** to the active members of each organization. For organizations where every member already has an individual email account, set `hash_auth_enabled = 0`.
+
 ---
 
 ## 5. CSV Bulk Roster Management

@@ -105,12 +105,12 @@ a:hover { text-decoration: underline; }
 .navbar {
   background: var(--primary);
   color: #ffffff;
-  padding: var(--s3) var(--s5);
+  padding: var(--s2) var(--s4);
   display: flex;
   justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
-  gap: var(--s3);
+  gap: var(--s2);
   box-shadow: var(--shadow);
 }
 .navbar-brand {
@@ -148,7 +148,7 @@ a:hover { text-decoration: underline; }
 .navbar-nav {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--s2);
+  gap: 0.25rem;
   align-items: center;
   list-style: none;
   padding: 0;
@@ -159,9 +159,9 @@ a:hover { text-decoration: underline; }
   align-items: center;
   min-height: var(--control-h);
   color: #f1f5f9;
-  padding: 0 var(--s3);
+  padding: 0 0.55rem;
   border-radius: var(--radius-sm);
-  font-size: 0.92rem;
+  font-size: 0.87rem;
   font-weight: 500;
   text-decoration: none;
   transition: background-color 0.15s ease;
@@ -179,15 +179,16 @@ a:hover { text-decoration: underline; }
 .nav-user {
   display: inline-flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: var(--s2);
-  font-size: 0.85rem;
+  flex-wrap: nowrap;
+  gap: 0.35rem;
+  font-size: 0.82rem;
   color: #ffffff;
   background: rgba(0, 0, 0, 0.25);
-  padding: var(--s1) var(--s3);
+  padding: var(--s1) 0.65rem;
   min-height: var(--control-h);
   border-radius: 9999px;
   max-width: 100%;
+  white-space: nowrap;
 }
 .nav-user .badge {
   background: #ffffff;

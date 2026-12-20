@@ -100,8 +100,10 @@ N/A — Tier 2 (single unified PHP web application).
   1. ~~Duplicate `Strict-Transport-Security` header~~ — **Verified FIXED** (2026-12-20): live `https://arch.ece.uowm.gr/convota/{,login,api/me,docs/API_M2M.md,docs/ODIGOS_MELON_EL.pdf}` emits every security header (`Strict-Transport-Security`, `X-Frame-Options: DENY`, `X-XSS-Protection: 0`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`, `Content-Security-Policy`) strictly once. Duplicate root `convota.conf` removed; single source of truth is `config/convota.conf`.
   2. Pre-`1.8.1` historical lines in live `data/mail.log` will be truncated automatically on `php scripts/init_db.php --confirm` (or rotate manually before production use).
   3. Accepted `ui_audit` warns: navbar `Έξοδος` `BUTTON_WRAP` heuristic (`77 px`), `ROW_GAP` on `/organizations` header checkbox group, `TARGET_44` on native `13×13` checkbox input inside full-height `<label>`.
-  4. Rotate the live admin password before production deployment (tracked in `.secrets.env`).
+  4. ~~Rotate the live admin password before production deployment~~ — **DONE (2026-12-20, `HIGH-4`):** Rotated via `/auth/reset-password` UI flow to a random 28-char password (synced to `.secrets.env` mode `600`, old `remember_tokens`/`api_tokens` revoked & reset token cleared, old password verified rejected).
   5. ~~Formal assembly officer sign-off pending on A06.1 6-case proxy secrecy matrix~~ — **DECIDED & IMPLEMENTED (2026-12-20):** Proxy vote choice is **never** sent by email; only participation confirmation is sent to all active members of the authorizing organization (`A06.1` & `A10.1` closed).
+  6. **Pre-GA SOP (`HIGH-2`):** Documented in `ODIGOS_DIACHEIRISTON_EL.md`+`.pdf` & `ADMINISTRATOR_GUIDE.md` — rotate org keys before every GA, send links only to active members, set `hash_auth_enabled = 0` where all members have personal email.
+  7. **Cron / Watchdog (ready to symlink):** `config/convota.crontab` + `scripts/mail_watchdog.sh` (hourly `:17` scan of new bytes in `data/mail.log` for `"status":"FAILED"`, handles `truncate`/`logrotate`; includes sample `/etc/logrotate.d/convota` rule). Live `data/mail.log` truncated to `0 bytes` (`0600 www-data:www-data`, DB untouched). Explicit `'app' => ['debug' => false]` added in `config/config.local.php`.
 
 ---
 
@@ -115,7 +117,7 @@ N/A — Tier 2 (single unified PHP web application).
   - Live `/projects/convota/data/` verified `2770`/`0660`/`0600` (`www-data:www-data`).
 - **Git & uncommitted changes:** Branch `main`, clean working tree.
 - **License:** `AGPL-3.0-or-later` (`LICENSE`, `NOTICE`).
-- **Pending user decisions:** Confirm `HIGH-2`/`HIGH-4` rotation evidence & `data/mail.log` retention/logrotate policy.
+- **Pending user decisions:** Optionally symlink `config/convota.crontab` → `/etc/cron.d/convota` and install the included `logrotate` block when ready.
 - **Exact resumption point:** `/projects/convota/documentation/ODIGOS_MELON_EL.md` & `/projects/convota/src/Controllers/ApiController.php`.
 - **Immediate next steps:**
   1. Test a live end-to-end proxy flow manually in the browser with `convota@email.vlsi.gr` if desired.

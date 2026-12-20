@@ -15,7 +15,7 @@ $isNavActive = static function (string $prefix) use ($currentPath): string {
 $roleLabel = 'Μέλος';
 if (!empty($currentUser)) {
     $roleLabel = match ($currentUser['system_role']) {
-        'admin' => 'Διαχειριστής / Γραμματέας',
+        'admin' => 'Διαχειριστής',
         'president' => 'Πρόεδρος',
         default => 'Μέλος'
     };
