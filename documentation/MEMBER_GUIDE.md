@@ -35,7 +35,7 @@ Convota provides two complementary ways to authenticate:
    ```
 2. Click the link to choose a strong password (minimum 8 characters).
 3. Log in anytime at `https://<domain>/convota/login` using your registered email and password.
-4. **Forgot Password:** If you ever misplace your password, click **Forgot Password?** on the login screen, enter your email address, and a reset link will be dispatched immediately.
+4. **Forgot / Change Password:** If you ever misplace your password, click **Forgot Password?** on the login screen to receive a reset link. While signed in with a personal account, click **Αλλαγή κωδικού** in the footer (`/auth/change-password`) to update your current password (automatically revoking Remember Me cookies and API tokens).
 
 ### Method B: Shared Organization Access Key (Common Hash)
 Every member organization is assigned a unique, 64-character alphanumeric **Shared Organization Access Key**. This key is shared among the members of your delegation.

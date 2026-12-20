@@ -458,6 +458,16 @@ class App
         }
 
 
+        // Change Current Password (strictly for authenticated personal user accounts)
+        if ($path === '/auth/change-password') {
+            if (!$user) {
+                $this->renderError(403, 'Η αλλαγή κωδικού είναι διαθέσιμη μόνο για συνδεδεμένους προσωπικούς λογαριασμούς.');
+                return;
+            }
+            $authController->changePassword();
+            return;
+        }
+
         // Organization Portal (Accessible via User or Common Hash)
         if ($path === '/organizations/portal') { $orgController->portal(); return; }
         if ($path === '/organizations/rotate-hash' && $method === 'POST') { $orgController->rotateHash(); return; }

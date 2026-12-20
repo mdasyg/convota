@@ -93,7 +93,7 @@
   - **Άμεση ενημέρωση με email (μόνο συμμετοχή):** όταν ψηφίζει κάποιος με εξουσιοδότηση, όλα τα ενεργά μέλη του εξουσιοδοτούντος φορέα λαμβάνουν email **επιβεβαίωσης συμμετοχής μόνο** — **ποτέ** την επιλογή ψήφου.
   - **Ανάκληση:** οποιοδήποτε μέλος/πρόεδρος/διαχειριστής μπορεί να αποσύρει ενεργή εξουσιοδότηση.
 - **Μυστικές & Ονομαστικές Ψηφοφορίες:** `anonymous_ballots` χωρίς κανένα FK προς χρήστη/φορέα, SHA-256 απόδειξη ψήφου, idempotent API, σφραγισμένα αποτελέσματα μέχρι τη λήξη, λειτουργία projector.
-- **Ασφάλεια & Remember Me:** `CONVOTA_REMEMBER` split-token cookie (30 ημέρες, SHA-256, rotation, πλήρης διαγραφή στο `/logout`), Argon2id, CSP nonces, CSRF, rate limiting, αλυσίδα ελέγχου SHA-256 (`audit_logs`).
+- **Ασφάλεια, Αλλαγή κωδικού & Remember Me:** `/auth/change-password` (αλλαγή τρέχοντος κωδικού για συνδεδεμένους χρήστες με αυτόματη ανάκληση tokens), `CONVOTA_REMEMBER` split-token cookie (30 ημέρες, SHA-256, rotation, πλήρης διαγραφή στο `/logout`), Argon2id, CSP nonces, CSRF, rate limiting, αλυσίδα ελέγχου SHA-256 (`audit_logs`).
 - **Έξυπνη Εισαγωγή/Εξαγωγή CSV:** αυτόματος εντοπισμός ίδιων γραμμών, κόκκινη προειδοποίηση συγκρούσεων, υπογραφή HMAC-SHA256.
 - **Machine-to-Machine / Mobile API (`/api/*`):** Bearer tokens (`POST /api/login`, `/logout`, `/me`, `/meetings`, `/proposals`, `/presence`, `/quorum`, `/voting-status`, `/vote`, `/results`) — πλήρης οδηγός: [`documentation/API_M2M.md`](documentation/API_M2M.md).
 
@@ -151,7 +151,7 @@ Designed for universities, academic senates, research consortia, associations, c
   - **Secret Decoupled Ballot:** `anonymous_ballots` contains zero foreign keys to voters or organizations; voters receive SHA-256 receipts for independent verification.
   - **Open Roll-Call Ballot:** records organization and representative name in public minutes after closing.
   - Deterministic state machine (`DRAFT → OPEN ⇌ PAUSED → CLOSED → ARCHIVED`), idempotent voting API, sealed results during voting, projector mode.
-- **Security & Remember Me:** 30-day split-token `CONVOTA_REMEMBER` cookie (SHA-256 stored, rotated on reuse, deleted on `/logout`), Argon2id hashing, CSP nonces, CSRF defense, rate limiting, `mail.log` secret redaction, tamper-evident SHA-256 `audit_logs` chain.
+- **Security, Password Change & Remember Me:** Logged-in `/auth/change-password` (verifies current password and revokes persistent tokens), 30-day split-token `CONVOTA_REMEMBER` cookie (SHA-256 stored, rotated on reuse, deleted on `/logout`), Argon2id hashing, CSP nonces, CSRF defense, rate limiting, `mail.log` secret redaction, tamper-evident SHA-256 `audit_logs` chain.
 - **Smart CSV Import/Export:** detects identical rows, highlights cross-organization conflicts in red, signs preview payloads with HMAC-SHA256.
 - **M2M / Mobile REST API (`/api/*`):** Bearer tokens (`POST /api/login`, `/logout`, `/me`, `/meetings`, `/proposals`, `/presence`, `/quorum`, `/voting-status`, `/vote`, `/results`). See [`documentation/API_M2M.md`](documentation/API_M2M.md).
 

@@ -651,6 +651,34 @@ try {
         && $cliAbAfter === $cliAbBefore
     );
 
+    // [A07.1] Authenticated changePassword: wrong/short/same rejected, valid revokes tokens & logs password_changed
+    $cpUser = $eornUser;
+    $cpId = (int)$cpUser['id'];
+    $cpCurrent = 'TempCpPass!123';
+    $cpNext = 'NewCpPass!4567';
+    $db->execute("UPDATE users SET password_hash = ? WHERE id = ?", [AuthService::hashPassword($cpCurrent), $cpId]);
+    $auth->issueRememberCookie($cpId, '127.0.0.1', 'cp-test');
+    $auth->createApiToken($cpId, 'cp-device');
+    $badCur = $auth->changePassword($cpId, 'WrongCurrent!1', $cpNext);
+    $shortNew = $auth->changePassword($cpId, $cpCurrent, 'short');
+    $sameNew = $auth->changePassword($cpId, $cpCurrent, $cpCurrent);
+    $goodChange = $auth->changePassword($cpId, $cpCurrent, $cpNext);
+    $cpRemLeft = (int)$db->fetchColumn("SELECT COUNT(*) FROM remember_tokens WHERE user_id = ?", [$cpId]);
+    $cpApiLeft = (int)$db->fetchColumn("SELECT COUNT(*) FROM api_tokens WHERE user_id = ?", [$cpId]);
+    $cpAuditOk = (int)$db->fetchColumn("SELECT COUNT(*) FROM audit_logs WHERE action = 'password_changed' AND user_id = ?", [$cpId]);
+    $cpHashRow = $db->fetch("SELECT password_hash FROM users WHERE id = ?", [$cpId]);
+    assertP10(
+        "[A07.1] changePassword rejects wrong/short/same and valid change revokes tokens & logs password_changed",
+        $badCur['success'] === false
+        && $shortNew['success'] === false
+        && $sameNew['success'] === false
+        && $goodChange['success'] === true
+        && $cpRemLeft === 0 && $cpApiLeft === 0
+        && $cpAuditOk >= 1
+        && password_verify($cpNext, (string)($cpHashRow['password_hash'] ?? ''))
+        && !password_verify($cpCurrent, (string)($cpHashRow['password_hash'] ?? ''))
+    );
+
     // Audit chain intact across all operations
     assertP10("[A09.1/Chain] SHA-256 audit chain intact after Phase 10 checks", $audit->verifyChain() === true);
 

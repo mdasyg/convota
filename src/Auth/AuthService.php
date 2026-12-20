@@ -553,4 +553,62 @@ class AuthService
 
         return true;
     }
+
+    /**
+     * Change password for an authenticated user after verifying their current password.
+     * Revokes all persistent credentials (Remember Me & Bearer API tokens) per OWASP A07.1.
+     *
+     * @return array{success: bool, error: string}
+     */
+    public function changePassword(int $userId, string $currentPassword, string $newPassword): array
+    {
+        if ($userId <= 0) {
+            return ['success' => false, 'error' => 'Δεν βρέθηκε συνδεδεμένος λογαριασμός χρήστη.'];
+        }
+
+        $user = $this->db->fetch("
+            SELECT id, organization_id, password_hash FROM users
+            WHERE id = ? AND is_active = 1
+            LIMIT 1
+        ", [$userId]);
+
+        if (!$user) {
+            return ['success' => false, 'error' => 'Ο λογαριασμός χρήστη δεν είναι ενεργός.'];
+        }
+
+        if ($currentPassword === '' || !password_verify($currentPassword, (string)$user['password_hash'])) {
+            return ['success' => false, 'error' => 'Ο τρέχων κωδικός πρόσβασης δεν είναι σωστός.'];
+        }
+
+        if (strlen($newPassword) < 8) {
+            return ['success' => false, 'error' => 'Ο νέος κωδικός πρέπει να έχει τουλάχιστον 8 χαρακτήρες.'];
+        }
+
+        if (hash_equals($currentPassword, $newPassword)) {
+            return ['success' => false, 'error' => 'Ο νέος κωδικός πρέπει να διαφέρει από τον τρέχοντα.'];
+        }
+
+        $newHash = self::hashPassword($newPassword);
+        $this->db->execute("
+            UPDATE users
+            SET password_hash = ?, reset_token = NULL, reset_token_expires_at = NULL, updated_at = CURRENT_TIMESTAMP
+            WHERE id = ?
+        ", [$newHash, $userId]);
+
+        // Revoke all persistent credentials on password change (OWASP A07.1)
+        $hasRemember = $this->db->fetch("SELECT name FROM sqlite_master WHERE type='table' AND name='remember_tokens'");
+        if ($hasRemember) {
+            $this->db->execute("DELETE FROM remember_tokens WHERE user_id = ?", [$userId]);
+        }
+        $hasApiTokens = $this->db->fetch("SELECT name FROM sqlite_master WHERE type='table' AND name='api_tokens'");
+        if ($hasApiTokens) {
+            $this->db->execute("DELETE FROM api_tokens WHERE user_id = ?", [$userId]);
+        }
+
+        if ($this->audit) {
+            $this->audit->log('password_changed', $userId, $user['organization_id'] ? (int)$user['organization_id'] : null);
+        }
+
+        return ['success' => true, 'error' => ''];
+    }
 }

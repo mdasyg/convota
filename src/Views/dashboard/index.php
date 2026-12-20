@@ -13,7 +13,7 @@ $formatDateGr = static function (?string $date): string {
         <div>
             <strong>Προσοχή ασφάλειας:</strong> Χρησιμοποιείτε ακόμη τον προεπιλεγμένο κωδικό διαχειριστή. Αλλάξτε τον άμεσα.
         </div>
-        <a href="<?= url('/auth/reset-password') ?>" class="btn btn-warning btn-sm">Αλλαγή κωδικού</a>
+        <a href="<?= url('/auth/change-password') ?>" class="btn btn-warning btn-sm">Αλλαγή κωδικού</a>
     </div>
 <?php endif; ?>
 

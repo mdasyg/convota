@@ -106,6 +106,10 @@ if (!empty($currentUser)) {
     <footer class="footer">
         <div class="cluster" style="justify-content: center; gap: 0.75rem; margin-bottom: 0.35rem; flex-wrap: wrap;">
             <button type="button" class="btn-ghost" data-open-about style="font-weight: 700; color: var(--primary); text-decoration: underline; border: none; background: transparent; cursor: pointer; padding: 0.25rem 0.5rem; min-height: 2rem; display: inline-flex; align-items: center;">Convota</button>
+            <?php if (!empty($currentUser)): ?>
+                <span aria-hidden="true">·</span>
+                <a href="<?= url('/auth/change-password') ?>">Αλλαγή κωδικού</a>
+            <?php endif; ?>
             <span aria-hidden="true">·</span>
             <a href="<?= url('/docs/ODIGOS_MELON_EL.pdf') ?>" target="_blank" rel="noopener">Οδηγός Μελών (PDF)</a>
             <?php if (!empty($currentUser) && in_array($currentUser['system_role'], ['admin', 'president'], true)): ?>

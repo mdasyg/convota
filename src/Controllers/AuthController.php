@@ -161,6 +161,60 @@ class AuthController
     }
 
     /**
+     * Change password for a logged-in personal user account (verifies current password)
+     */
+    public function changePassword(): void
+    {
+        $user = $this->app->getAuth()->user();
+        if (!$user) {
+            $this->app->setFlash('warning', 'Η αλλαγή κωδικού είναι διαθέσιμη μόνο για συνδεδεμένους προσωπικούς λογαριασμούς.');
+            redirect('/login');
+        }
+
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $currentPassword = (string)($_POST['current_password'] ?? '');
+            $newPassword = (string)($_POST['password'] ?? '');
+            $passwordConfirm = (string)($_POST['password_confirm'] ?? '');
+
+            if ($currentPassword === '') {
+                $this->app->setFlash('danger', 'Παρακαλούμε εισάγετε τον τρέχοντα κωδικό σας.');
+                $this->app->render('auth/change_password', ['title' => 'Αλλαγή κωδικού'], 'layout');
+                return;
+            }
+
+            if (strlen($newPassword) < 8) {
+                $this->app->setFlash('danger', 'Ο νέος κωδικός πρέπει να έχει τουλάχιστον 8 χαρακτήρες.');
+                $this->app->render('auth/change_password', ['title' => 'Αλλαγή κωδικού'], 'layout');
+                return;
+            }
+
+            if ($newPassword !== $passwordConfirm) {
+                $this->app->setFlash('danger', 'Ο νέος κωδικός και η επιβεβαίωση δεν ταιριάζουν.');
+                $this->app->render('auth/change_password', ['title' => 'Αλλαγή κωδικού'], 'layout');
+                return;
+            }
+
+            $auth = $this->app->getAuth();
+            $result = $auth->changePassword((int)$user['id'], $currentPassword, $newPassword);
+            if (!$result['success']) {
+                $this->app->setFlash('danger', $result['error']);
+                $this->app->render('auth/change_password', ['title' => 'Αλλαγή κωδικού'], 'layout');
+                return;
+            }
+
+            $auth->clearRememberCookie();
+            if (session_status() === PHP_SESSION_ACTIVE && !headers_sent()) {
+                session_regenerate_id(true);
+            }
+
+            $this->app->setFlash('success', 'Ο κωδικός πρόσβασης ενημερώθηκε με επιτυχία. Όλα τα αποθηκευμένα tokens και συσκευές «Να παραμείνω συνδεδεμένος» ανακλήθηκαν για λόγους ασφάλειας.');
+            redirect('/dashboard');
+        }
+
+        $this->app->render('auth/change_password', ['title' => 'Αλλαγή κωδικού'], 'layout');
+    }
+
+    /**
      * Terminate user session
      */
     public function logout(): void

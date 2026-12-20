@@ -152,7 +152,7 @@ php -S 0.0.0.0:8000 -t public/
   - Οδηγός Μελών: `/docs/ODIGOS_MELON_EL.pdf` (`documentation/ODIGOS_MELON_EL.md`)
   - Οδηγός Διαχειριστών: `/docs/ODIGOS_DIACHEIRISTON_EL.pdf` (`documentation/ODIGOS_DIACHEIRISTON_EL.md`)
 - **Τεκμηρίωση M2M / Mobile API:** `/docs/API_M2M.md` (`documentation/API_M2M.md`) — Bearer tokens (`POST /api/login`), παρουσίες, συνεδριάσεις, ψηφοφορίες, idempotent ψήφος, αποτελέσματα & logout.
-- **Remember Me:** cookie `CONVOTA_REMEMBER` (30 ημέρες, split-token SHA-256, rotation, πλήρης διαγραφή στο `/logout`).
+- **Remember Me & Αλλαγή Κωδικού:** cookie `CONVOTA_REMEMBER` (30 ημέρες, split-token SHA-256, rotation, πλήρης διαγραφή στο `/logout`) και φόρμα **`/auth/change-password`** για συνδεδεμένους χρήστες (επιβεβαίωση τρέχοντος κωδικού & αυτόματη ανάκληση Remember Me / Bearer tokens).
 - **Εργαλείο αρχικοποίησης βάσης (CLI-only):** `php scripts/init_db.php --confirm --admin-email=... --admin-password=...` διαγράφει όλα τα δεδομένα και κρατά μόνο τον διαχειριστή.
 - **Άδεια χρήσης:** GNU Affero General Public License v3.0 (`AGPL-3.0-or-later`). Δείτε [`LICENSE`](LICENSE) και [`NOTICE`](NOTICE).
 - **Δημιουργός:** Μηνάς Δασυγένης, Αν. Καθηγητής, Τμήμα Ηλεκτρολόγων Μηχανικών και Μηχανικών Υπολογιστών, Πανεπιστήμιο Δυτικής Μακεδονίας — Εργαστήριο Ρομποτικής, Ενσωματωμένων και Ολοκληρωμένων Συστημάτων — <http://arch.ece.uowm.gr>
